@@ -61,7 +61,7 @@
         <section>
           <h2>5. Externe Link-Cards und Medien</h2>
           <p>Ohne konfigurierten Link-Card-Dienst erstellt Threadline eine einfache Card aus der URL, ohne Metadaten bei einem Dienst abzufragen. Bilder und Medien aus öffentlichen Posts oder Link-Cards können direkt vom jeweiligen Medienhost geladen werden. Dieser erhält dabei technisch bedingt deine IP-Adresse.</p>
-          <p>Bei Microlink wird die eingegebene Ziel-URL an <code>api.microlink.io</code> übermittelt. Microlink ruft die Zielseite ab und liefert Metadaten zurück.</p>
+          <p>Bei Microlink wird die eingegebene Ziel-URL an <code>api.microlink.io</code> übermittelt. Microlink ruft die Zielseite ab und liefert Metadaten zurück. Kann der Browser das Vorschaubild nicht direkt abrufen, kann Threadline die Bild-URL an den Bluesky-Bildproxy <code>cardyb.bsky.app</code> senden, um die Bilddatei zu laden.</p>
           <p>Beim optionalen WordPress-Link-Card-Proxy werden Ziel-URL, Origin, Zeitstempel, Nonce und eine HMAC-Signatur an den von dir konfigurierten Proxy gesendet. Das Secret selbst wird nicht übertragen. Der mitgelieferte Proxy ruft die Zielseite serverseitig ab und protokolliert Ziel- und Weiterleitungs-URL, Origin, IP-Adresse, Zeitpunkt, Status, Dauer und Fehler für 30 Tage.</p>
         </section>
 
@@ -106,7 +106,7 @@
         <section>
           <h2>5. External link cards and media</h2>
           <p>Without a configured link-card service, Threadline creates a basic card from the URL and does not request metadata from a service. Images and media from public posts or link cards may be loaded directly from the relevant media host, which necessarily receives your IP address.</p>
-          <p>When Microlink is selected, the entered target URL is sent to <code>api.microlink.io</code>. Microlink requests the target page and returns metadata.</p>
+          <p>When Microlink is selected, the entered target URL is sent to <code>api.microlink.io</code>. Microlink requests the target page and returns metadata. If the browser cannot download the preview image directly, Threadline can send the image URL to the Bluesky image proxy at <code>cardyb.bsky.app</code> to retrieve the image file.</p>
           <p>With the optional WordPress link-card proxy, the target URL, origin, timestamp, nonce and an HMAC signature are sent to the proxy you configured. The secret itself is not transmitted. The supplied proxy requests the target page server-side and logs target and redirect URL, origin, IP address, timestamp, status, duration and errors for 30 days.</p>
         </section>
 
@@ -151,7 +151,7 @@
         <section>
           <h2>5. Cartes de liens et médias externes</h2>
           <p>Sans service de carte de lien configuré, Threadline crée une carte simple à partir de l'URL et ne demande pas de métadonnées à un service. Les images et médias de posts publics ou de cartes de liens peuvent être chargés directement depuis l'hébergeur concerné, qui reçoit alors nécessairement votre adresse IP.</p>
-          <p>Lorsque Microlink est sélectionné, l'URL cible saisie est envoyée à <code>api.microlink.io</code>. Microlink interroge la page cible et renvoie des métadonnées.</p>
+          <p>Lorsque Microlink est sélectionné, l'URL cible saisie est envoyée à <code>api.microlink.io</code>. Microlink interroge la page cible et renvoie des métadonnées. Si le navigateur ne peut pas télécharger directement l'image d'aperçu, Threadline peut transmettre l'URL de l'image au proxy d'images Bluesky <code>cardyb.bsky.app</code> pour récupérer le fichier.</p>
           <p>Avec le proxy WordPress facultatif, l'URL cible, l'origine, l'horodatage, le nonce et une signature HMAC sont envoyés au proxy configuré. Le secret lui-même n'est pas transmis. Le proxy fourni interroge la page cible côté serveur et journalise l'URL cible et de redirection, l'origine, l'adresse IP, l'heure, le statut, la durée et les erreurs pendant 30 jours.</p>
         </section>
 

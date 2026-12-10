@@ -411,6 +411,7 @@ import {
   createComposerProviderUsageController,
   createComposerProviderPresentationController,
   fetchComposerLinkCardImage,
+  fetchComposerLinkCardImageWithFallback,
   requestComposerLinkCard,
   signComposerLinkCardRequest,
   composerLinkCardImageToDataUrl,
@@ -1762,7 +1763,7 @@ const {
 });
 const {
   fileToDataUrl, createThreadImageFromFile, loadImageBitmapForDataUrl,
-  renderPreviewCanvas, renderImageToBlob, validateThreadImage, prepareImageForUpload,
+  renderPreviewCanvas, renderImageToBlob, validateThreadImage, prepareImageForUpload, prepareLinkCardThumbnail,
 } = createComposerImageProcessing({
   createImage: () => new Image(), createFileReader: () => new FileReader(),
   fetchData: (url) => fetch(url), createImageBitmap: (blob) => createImageBitmap(blob),
@@ -2048,7 +2049,7 @@ const composerLinkCardRequests = createComposerLinkCardRequestController({
   microlink: {
     fetch: (target, options) => fetch(target, options), recordUsage: recordMicrolinkUsageAttempt,
     getErrorMessage: (response, payload) => getComposerMicrolinkErrorMessage(response, payload, t),
-    fetchImage: fetchLinkCardImageDataUrl, normalize: normalizeLinkCard,
+    fetchImage: (url) => fetchLinkCardImageDataUrl(url, true), normalize: normalizeLinkCard,
   },
 });
 const composerMentionSearchActions = createComposerMentionSearchActions({
@@ -8434,11 +8435,15 @@ function getLinkCardSettings() {
 /**
  * Loads a remote link-card image and converts it into a data URL for preview and upload.
  * @param {string} imageUrl - Absolute HTTP(S) image URL.
+ * @param {boolean} useBlueskyImageProxy - Allows the image fallback for Microlink cards.
  * @returns {Promise<object>} Embedded image data and detected MIME type.
  */
-async function fetchLinkCardImageDataUrl(imageUrl) {
-  return await fetchComposerLinkCardImage(imageUrl, {
-    fetch: (url, options) => fetch(url, options), fileToDataUrl, translate: t,
+async function fetchLinkCardImageDataUrl(imageUrl, useBlueskyImageProxy = false) {
+  return await fetchComposerLinkCardImageWithFallback(imageUrl, {
+    useBlueskyImageProxy,
+    fetchImage: (url) => fetchComposerLinkCardImage(url, {
+      fetch: (target, options) => fetch(target, options), fileToDataUrl, translate: t,
+    }),
   });
 }
 
@@ -9461,7 +9466,10 @@ const composerPublishController = createComposerPublishController({
     prepareSegments: async () => prepareComposerPublishSegments(segments, {
       normalizeLinkCard,
       prepareImage: (image) => prepareImageForUpload(image, imageAutoResizeMode),
-      dataUrlToFile,
+      prepareLinkCardThumbnail: (card) => prepareLinkCardThumbnail(card, {
+        dataUrlToFile,
+        fetchImage: (url) => fetchLinkCardImageDataUrl(url, getActiveLinkCardProvider() === LINK_CARD_PROVIDER_MICROLINK),
+      }),
       blobLimit: IMAGE_BLOB_LIMIT,
       maxDimension: IMAGE_MAX_DIMENSION,
       linkCardImageConflictMessage: t("linkCardImageConflictPublish"),

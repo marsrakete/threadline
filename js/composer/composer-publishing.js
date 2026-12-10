@@ -241,11 +241,8 @@ export async function prepareComposerPublishSegments(segments = [], options = {}
     if (externalCard) {
       preparedExternalCard = {
         ...externalCard,
-        thumb: null,
+        thumb: await options.prepareLinkCardThumbnail(externalCard),
       };
-      if (externalCard.imageDataUrl) {
-        preparedExternalCard.thumb = options.dataUrlToFile(externalCard.imageDataUrl, "link-card.jpg");
-      }
     }
     preparedSegments.push({ text: segment.text, images: preparedImages, externalCard: preparedExternalCard });
   }

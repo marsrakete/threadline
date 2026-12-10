@@ -80,6 +80,34 @@ test("Composer processing decodes files into normalized records with original me
   assert.equal(bitmap.width, 100);
 });
 
+test("Composer link thumbnails keep valid saved images and shrink images over the embed limit", async () => {
+  const saved = new Blob([new Uint8Array(1_000_000)], { type: "image/png" });
+  const oversized = new Blob([new Uint8Array(1_000_001)], { type: "image/png" });
+  const resized = new Blob(["thumbnail"], { type: "image/jpeg" });
+  const draws = [];
+  let closed = false;
+  const { processing } = await createProcessingFixture({
+    createImageBitmap: async (blob) => {
+      assert.equal(blob, oversized);
+      return { width: 2400, height: 1200, close() { closed = true; } };
+    },
+    createCanvas: () => ({
+      getContext: () => ({ fillRect() {}, drawImage: (...args) => draws.push(args.slice(1)) }),
+      toBlob(callback, type) {
+        assert.equal(type, "image/jpeg");
+        callback(resized);
+      },
+    }),
+  });
+  const card = { imageDataUrl: "already saved", imageUrl: "https://example.test/preview.png" };
+  const fetchImage = () => assert.fail("stored image should be reused");
+  assert.equal(await processing.prepareLinkCardThumbnail(card, { dataUrlToFile: () => saved, fetchImage }), saved);
+  assert.equal(await processing.prepareLinkCardThumbnail(card, { dataUrlToFile: () => oversized, fetchImage }), resized);
+  assert.deepEqual(draws, [[0, 0, 1200, 600]]);
+  assert.equal(closed, true);
+  assert.equal(await processing.prepareLinkCardThumbnail({}, { dataUrlToFile: () => null, fetchImage }), null);
+});
+
 test("Composer processing propagates file-read, image-decode and blob-fetch failures", async () => {
   const readError = new Error("read");
   const reading = await createProcessingFixture({ createFileReader: () => ({

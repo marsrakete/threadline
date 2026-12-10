@@ -1335,6 +1335,32 @@ test("Composer remote images validate URLs, responses and MIME before data conve
     fetch: async () => { throw new Error("offline"); } }), /offline/);
 });
 
+test("Composer falls back to the Bluesky image proxy only when enabled and direct image access fails", async () => {
+  const { fetchComposerLinkCardImageWithFallback } = await importProjectModule("js/composer/composer-link-card-providers.js");
+  const direct = "https://images.example.test/thumb.jpg";
+  const thumbnail = { imageDataUrl: "data:image/jpeg;base64,YQ==", imageMimeType: "image/jpeg" };
+  const blocked = new TypeError("Failed to fetch");
+  const calls = [];
+  const options = {
+    fetchImage: async (url) => {
+      calls.push(url);
+      if (url === direct) { throw blocked; }
+      return thumbnail;
+    },
+    useBlueskyImageProxy: false,
+  };
+  await assert.rejects(fetchComposerLinkCardImageWithFallback(direct, options), (error) => error === blocked);
+  assert.deepEqual(calls, [direct]);
+  calls.length = 0;
+  const result = await fetchComposerLinkCardImageWithFallback(direct, { ...options, useBlueskyImageProxy: true });
+  assert.equal(result, thumbnail);
+  assert.deepEqual(calls, [direct, `https://cardyb.bsky.app/v1/image?url=${encodeURIComponent(direct)}`]);
+  assert.equal(await fetchComposerLinkCardImageWithFallback(direct, {
+    fetchImage: async (url) => { assert.equal(url, direct); return thumbnail; },
+    useBlueskyImageProxy: true,
+  }), thumbnail);
+});
+
 test("Composer link-card routing calls only the effective provider and propagates failures", async () => {
   const module = await importProjectModule("js/composer/composer-link-card-providers.js");
   for (const provider of ["proxy", "micro", "none", "unknown"]) {
@@ -2112,7 +2138,6 @@ test("composer publishing prepares upload segments and rejects card image confli
   const prepared = await publishing.prepareComposerPublishSegments([{ text: "Hello", images: [{ name: "a.png", type: "image/png" }], externalCard: null }], {
     normalizeLinkCard: () => null,
     prepareImage: async () => ({ blob: new Blob(["image"], { type: "image/png" }), width: 10, height: 20, validation: {} }),
-    dataUrlToFile: () => null,
     blobLimit: 1000,
     maxDimension: 100,
     linkCardImageConflictMessage: "conflict",

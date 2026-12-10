@@ -1664,6 +1664,8 @@ async function prepareSearch(page) {
         result = { ...account, accounts: [account], ...JSON.parse(sessionStorage.getItem("search-test-settings") || "{}"), localePreference: "en", locale: "en", desktopLayoutVersion: 2 };
       } else if (message.type === "VERIFY_SESSION") {
         result = { ...account, accounts: [account], authenticated: true };
+      } else if (message.type === "PUBLISH_THREAD") {
+        result = { handle: account.handle, posts: [{ uri: `at://${account.did}/app.bsky.feed.post/card`, cid: "card" }] };
       } else if (message.type === "SAVE_SETTINGS") {
         state.saved = message.payload;
         sessionStorage.setItem("search-test-settings", JSON.stringify(message.payload));
@@ -2045,6 +2047,61 @@ for(const pathname of ["/","/tools.html"]){
     expect(result).toEqual({ui:{countRenders:1,interactionRenders:1,clicks:1,label:"reply",native:true,selectable:true,background:false,absent:false},size:[2,2],encoded:true,passthrough:true,empty:"",unloaded:"",absent:null,invalid:null});expect(errors).toEqual([]);
   });
 }
+
+test("posting a Microlink card uploads the image saved through Bluesky when the origin blocks CORS", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await prepareSearch(page);
+  await page.addInitScript(() => {
+    sessionStorage.setItem("search-test-settings", JSON.stringify({ linkCardProvider: "microlink" }));
+  });
+  const url = "https://example.test/article";
+  const imageUrl = "https://example.test/preview.png";
+  const image = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==", "base64");
+  let metadataRequests = 0;
+  await page.route("https://api.microlink.io/**", async (route) => {
+    const requestUrl = new URL(route.request().url());
+    const headers = { "access-control-allow-origin": "*" };
+    expect(requestUrl.searchParams.get("url")).toBe(url);
+    metadataRequests += 1;
+    await route.fulfill({ headers, json: {
+      data: { url, title: "Open Graph title", description: "Open Graph description", image: { url: imageUrl } },
+    } });
+  });
+  let proxiedDownloads = 0;
+  await page.route("https://cardyb.bsky.app/v1/image?**", async (route) => {
+    expect(new URL(route.request().url()).searchParams.get("url")).toBe(imageUrl);
+    proxiedDownloads += 1;
+    await route.fulfill({ headers: { "access-control-allow-origin": "*" }, contentType: "image/png", body: image });
+  });
+  await page.route(imageUrl, (route) => route.fulfill({
+    headers: { "cache-control": "no-store", "access-control-allow-origin": "https://unrelated.test" },
+    contentType: "image/png", body: image,
+  }));
+
+  await page.goto("/");
+  await expect(page.locator("#language-select")).toHaveValue("en");
+  await page.locator("#source-text").fill("Draft with an external link card");
+  await page.locator(".segment-link-card-manual-button").first().dispatchEvent("click");
+  await page.locator("#link-card-url-input").fill(url);
+  await page.locator("#link-card-create-button").click();
+  await expect(page.locator(".segment-link-card-preview strong")).toHaveText("Open Graph title");
+  await expect(page.locator(".segment-link-card-preview img")).toHaveAttribute("src", /^data:image\/png/);
+  await expect.poll(() => page.locator(".segment-link-card-preview img").evaluate((element) => element.naturalWidth)).toBe(1);
+  await page.locator("#publish-button").click();
+  const confirm = page.locator("#confirm-dialog-confirm-button");
+  await confirm.click();
+  await confirm.click();
+  await expect(page.locator("#publish-result-dialog")).toBeVisible();
+  const sent = await page.evaluate(() => {
+    const card = window.__search.calls.find((message) => message.type === "PUBLISH_THREAD").payload.segments[0].externalCard;
+    return { url: card.url, title: card.title, description: card.description, size: card.thumb.size, type: card.thumb.type };
+  });
+  expect(sent).toEqual({ url, title: "Open Graph title", description: "Open Graph description", size: image.length, type: "image/png" });
+  expect(metadataRequests).toBe(1);
+  expect(proxiedDownloads).toBe(1);
+  expect(errors).toEqual([]);
+});
 
 for(const pathname of ["/","/tools.html"]){
   test(`link card settings and drafts cross the real clone boundary on ${pathname}`, async ({ page }) => {

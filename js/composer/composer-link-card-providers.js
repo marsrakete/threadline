@@ -408,6 +408,24 @@ export async function fetchComposerLinkCardImage(imageUrl, options) {
 }
 
 /**
+ * Loads a Microlink preview image, using Bluesky's image proxy if the origin blocks direct access.
+ * @param {string} imageUrl - Original Open Graph image URL.
+ * @param {object} options - Image loader and Bluesky image proxy selection.
+ * @returns {Promise<{imageDataUrl: string, imageMimeType: string}>} Image bytes for the upload.
+ */
+export async function fetchComposerLinkCardImageWithFallback(imageUrl, options) {
+  try {
+    return await options.fetchImage(imageUrl);
+  } catch (error) {
+    if (!options.useBlueskyImageProxy || !/^https?:\/\//i.test(imageUrl)) {
+      throw error;
+    }
+  }
+  const endpoint = `https://cardyb.bsky.app/v1/image?url=${encodeURIComponent(imageUrl)}`;
+  return await options.fetchImage(endpoint);
+}
+
+/**
  * Routes a link-card request to the effective provider or the metadata-free builder.
  * @param {string} url - Target URL.
  * @param {object} options - Provider identifiers, selection and request/basic-card callbacks.

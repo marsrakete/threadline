@@ -1,3 +1,6 @@
+const LINK_CARD_THUMB_MAX_BYTES = 1_000_000;
+const LINK_CARD_THUMB_MAX_DIMENSION = 1200;
+
 /**
  * Creates image decoding, Canvas/export rendering and upload-preparation operations.
  * @param {object} options - Browser IO, geometry, image normalization, renderer, translation and export limits.
@@ -80,6 +83,54 @@ export function createComposerImageProcessing(options) {
     const response = await fetchData(dataUrl);
     const blob = await response.blob();
     return createImageBitmap(blob);
+  }
+
+  /**
+   * Converts a link-card preview into a thumbnail the Bluesky external embed can upload.
+   * @param {object} card - Link card with a saved image or remote image URL.
+   * @param {object} adapters - Data-URL decoder and optional remote image loader.
+   * @returns {Promise<Blob|null>} Uploadable thumbnail, or null if no image can be prepared.
+   */
+  async function prepareLinkCardThumbnail(card, { dataUrlToFile, fetchImage }) {
+    let bitmap;
+    try {
+      let dataUrl = card.imageDataUrl;
+      if (!dataUrl && card.imageUrl) {
+        const image = await fetchImage(card.imageUrl);
+        dataUrl = image.imageDataUrl;
+      }
+      if (!dataUrl) {
+        return null;
+      }
+      const file = dataUrlToFile(dataUrl, "link-card.jpg");
+      if (!file?.size || !file.type.startsWith("image/")) {
+        return null;
+      }
+      if (file.size <= LINK_CARD_THUMB_MAX_BYTES && /^image\/(jpeg|png|webp|gif)$/.test(file.type)) {
+        return file;
+      }
+      bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, LINK_CARD_THUMB_MAX_DIMENSION / Math.max(bitmap.width, bitmap.height));
+      const canvas = createCanvas();
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+      const context = canvas.getContext("2d", { alpha: false });
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      for (const quality of [0.85, 0.65, 0.45]) {
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+        if (blob?.size && blob.size <= LINK_CARD_THUMB_MAX_BYTES) {
+          return blob;
+        }
+      }
+      return null;
+    } catch {
+      // The title and description are still usable when a remote image cannot be read.
+      return null;
+    } finally {
+      bitmap?.close();
+    }
   }
 
   /**
@@ -293,5 +344,5 @@ export function createComposerImageProcessing(options) {
     };
   }
   return { fileToDataUrl, createThreadImageFromFile, loadImageBitmapForDataUrl, renderImageToCanvas,
-    renderPreviewCanvas, renderImageToBlob, validateThreadImage, prepareImageForUpload };
+    renderPreviewCanvas, renderImageToBlob, validateThreadImage, prepareImageForUpload, prepareLinkCardThumbnail };
 }
