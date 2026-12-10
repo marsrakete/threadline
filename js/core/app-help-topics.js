@@ -1,7 +1,7 @@
 /** Translation-key catalog for contextual help; no visible copy is stored here. */
 export const HELP_TOPICS = Object.freeze({
-  composer_workspace: { title: "helpTopicComposerWorkspaceTitle", text: "helpTopicComposerWorkspaceText", bullets: ["helpTopicComposerWorkspaceBullet1", "helpTopicComposerWorkspaceBullet2", "helpTopicComposerWorkspaceBullet3"] },
-  composer_input: { title: "helpTopicComposerInputTitle", text: "helpTopicComposerInputText", bullets: ["helpTopicComposerInputBullet1", "helpTopicComposerInputBullet2", "helpTopicComposerInputBullet3"] },
+  composer_workspace: { title: "helpTopicComposerWorkspaceTitle", text: "helpTopicComposerWorkspaceText", bullets: ["helpTopicComposerWorkspaceBullet1", "helpTopicComposerWorkspaceBullet2", "helpTopicComposerWorkspaceBullet3", "helpTopicComposerWorkspaceLinks"] },
+  composer_input: { title: "helpTopicComposerInputTitle", text: "helpTopicComposerInputText", bullets: ["helpTopicComposerInputBullet1", "helpTopicComposerInputBullet2", "helpTopicComposerInputBullet3", "helpTopicComposerInputAddLink", "helpTopicComposerInputEditLink"] },
   composer_post_settings: { title: "helpTopicComposerPostSettingsTitle", text: "helpTopicComposerPostSettingsText", bullets: ["helpTopicComposerPostSettingsBullet1", "helpTopicComposerPostSettingsBullet2", "helpTopicComposerPostSettingsBullet3", "helpTopicComposerPostSettingsBullet4", "helpTopicComposerPostSettingsBullet5", "helpTopicComposerPostSettingsBullet6"] },
   composer_hashtags: { title: "helpTopicComposerHashtagsTitle", text: "helpTopicComposerHashtagsText", bullets: ["helpTopicComposerHashtagsBullet1", "helpTopicComposerHashtagsBullet2", "helpTopicComposerHashtagsBullet3"] },
   composer_segments: { title: "helpTopicComposerSegmentsTitle", text: "helpTopicComposerSegmentsText", bullets: ["helpTopicComposerSegmentsBullet1", "helpTopicComposerSegmentsBullet2", "helpTopicComposerSegmentsBullet3", "helpTopicComposerSegmentsBullet4"] },

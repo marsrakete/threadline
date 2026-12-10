@@ -722,7 +722,8 @@ test.describe("Composer image editor application integration", () => {
           for (const id of Object.keys(HELP_TOPICS)) {
             controller.openTopic(id);
             const title = document.querySelector("#help-dialog-title").textContent;
-            result.push({ id, locale, title, rows: document.querySelectorAll("#help-content li").length });
+            const rows = [...document.querySelectorAll("#help-content li")].map((row) => row.textContent);
+            result.push({ id, locale, title, rows });
           }
         }
         controller.openTopic("unknown");
@@ -732,7 +733,23 @@ test.describe("Composer image editor application integration", () => {
         return { result, last };
       });
       expect(topics.result.length).toBeGreaterThan(60);
-      for (const topic of topics.result) { expect(topic.title).toBeTruthy(); expect(topic.title).not.toMatch(/^helpTopic/); expect(topic.rows).toBeGreaterThan(0); }
+      for (const topic of topics.result) {
+        expect(topic.title).toBeTruthy();
+        expect(topic.title).not.toMatch(/^helpTopic/);
+        expect(topic.rows.length).toBeGreaterThan(0);
+        if (topic.id === "composer_workspace" || topic.id === "composer_input") {
+          expect(topic.rows.some((row) => row.includes("🔗"))).toBe(true);
+        }
+      }
+      if (pathname === "/") {
+        await page.locator('[data-help-topic="composer_workspace"]').click();
+        await expect(page.locator("#help-content")).toContainText("Mit dem Link-Symbol");
+        await page.locator('#help-dialog button[type="submit"]').click();
+        await page.locator('[data-help-topic="composer_input"]').click();
+        await expect(page.locator("#help-content")).toContainText("Links im Abschnitt");
+        await expect(page.locator("#help-content")).toContainText("Link entfernen");
+        await page.locator('#help-dialog button[type="submit"]').click();
+      }
       const trigger = page.locator('[data-help-topic]:visible').first(); await trigger.click();
       await expect(page.locator("#help-dialog")).toBeVisible(); await expect(page.locator("#help-content .help-topic-list li").first()).toBeVisible();
       await page.locator('#help-dialog button[type="submit"]').click();
