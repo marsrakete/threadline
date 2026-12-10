@@ -52,7 +52,7 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
         if (normalizedLangs.length > 0) {
           record.langs = normalizedLangs;
         }
-        const richTextResult = await buildRichTextFacets(record.text, auth, resolveCache);
+        const richTextResult = await buildRichTextFacets(record.text, auth, resolveCache, segment?.inlineLinks);
         if (Array.isArray(richTextResult.unresolvedHandles) && richTextResult.unresolvedHandles.length > 0) {
           const unresolvedLabel = richTextResult.unresolvedHandles
             .map((handle) => `@${handle}`)

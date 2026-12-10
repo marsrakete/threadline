@@ -56,6 +56,24 @@ test("composer publishes the card metadata even when the preview image exists on
     assert.deepEqual(second.embed, { $type: "app.bsky.embed.external", external });
   }
 });
+test("publishing passes each explicit link to the rich-text builder and writes the returned facet", async () => {
+  const f = fixture();
+  const url = "https://example.test/article";
+  const inlineLinks = [{ start: 3, end: 7, url }];
+  const facet = { index: { byteStart: 5, byteEnd: 9 }, features: [{ $type: "app.bsky.richtext.facet#link", uri: url }] };
+  const service = f.factory({ ...f.options, facets: async (text, auth, cache, ranges) => {
+    if (text === "😀 Link") {
+      assert.deepEqual(ranges, inlineLinks);
+      return { facets: [facet] };
+    }
+    assert.equal(ranges, undefined);
+    return { facets: undefined };
+  } });
+  await service.publish({ segments: [{ text: "First" }, { text: "😀 Link", inlineLinks }] });
+  const records = f.calls.filter(([kind]) => kind === "request").map((call) => call[3].record);
+  assert.equal(records[0].facets, undefined);
+  assert.deepEqual(records[1].facets, [facet]);
+});
 test("unresolved mentions stop before uploads and writes",async()=>{const f=fixture();f.data.unresolved=true;await assert.rejects(f.service.publish({segments:["@missing.test"]}),/missing.test/);assert.equal(f.calls.some(c=>c[0]==="request"),false);});
 test("partial publish retains completed-post counts, rate/error details and no rollback",async()=>{const f=fixture();f.data.failAt=2;await assert.rejects(f.service.publish({segments:["one","two","three"]}),error=>{assert.deepEqual(plain(error.details),{code:"PARTIAL_PUBLISH",postedCount:1,totalCount:3,rateLimit:{remaining:0},retryAfterMs:100,status:429});return true;});assert.equal(f.calls.some(c=>c[1]==="com.atproto.repo.deleteRecord"),false);const g=fixture();g.data.failAt=1;await assert.rejects(g.service.publish({segments:["one"]}),error=>error.details.code!=="PARTIAL_PUBLISH");});
 test("gate failure retains existing completed-post accounting boundary",async()=>{const f=fixture();f.data.failGate=true;await assert.rejects(f.service.publish({segments:["one"],postInteraction:{replyMode:"nobody"}}),error=>error.message==="gate failed"&&!error.details);assert.equal(f.data.posts,1);});

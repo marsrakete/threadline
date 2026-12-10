@@ -118,6 +118,7 @@ globalThis.createThreadlineSettingsService = function createThreadlineSettingsSe
       accounts: state.accounts.map((entry) => getAccountPublicMeta(entry)),
       accountAvatarAssets: normalizeAccountAvatarAssets(accountAvatarCache?.assets),
       draft: draftText,
+      inlineLinks: objectOrNull(draft?.inlineLinks),
       locale,
       localePreference: localePreference || "auto",
       tipsVisible: storedSettings?.tipsVisible !== false,
@@ -159,10 +160,11 @@ globalThis.createThreadlineSettingsService = function createThreadlineSettingsSe
   }
 
   /** Preserves stored app-state saveDraft orchestration. @param {object} input - Existing worker payload. @returns {Promise<object>} App state or save acknowledgement. */
-  async function saveDraft({ draft, segmentImages, segmentLinkCards, segmentOverrides, replyTarget } = {}) {
+  async function saveDraft({ draft, inlineLinks, segmentImages, segmentLinkCards, segmentOverrides, replyTarget } = {}) {
     const normalizedImages = await storeComposerImageBlobs(segmentImages);
     await writeStoredValue(DRAFT_KEY, {
       sourceText: draft || "",
+      inlineLinks: objectOrNull(inlineLinks),
       segmentImages: normalizeSegmentImageMetadata(normalizedImages),
       segmentLinkCards: normalizeSegmentLinkCards(segmentLinkCards),
       segmentOverrides: normalizeSegmentOverrides(segmentOverrides),

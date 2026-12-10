@@ -340,6 +340,7 @@ import {
   createComposerLengthPresentationController,
   createComposerRenderScheduler
 } from "./js/composer/composer-segment-rendering.js";
+import { createComposerInlineLinkController, projectComposerInlineLinks } from "./js/composer/composer-inline-links.js";
 import {
   createApplicationStorage,
   createWorkerRequestClient,
@@ -876,7 +877,7 @@ const APP_SHARE_URL = "https://marsrakete.github.io/threadline/";
 const LINK_CARD_PROVIDER_NONE = "none";
 const LINK_CARD_PROVIDER_MICROLINK = "microlink";
 const LINK_CARD_PROVIDER_PROXY = "proxy";
-const MICROLINK_DAILY_LIMIT = 25;
+const MICROLINK_DAILY_LIMIT = 5;
 // Replace this SHA-256 hash with the hash of your private DM secret.
 const DM_ACCESS_SECRET_HASH = "12ba477603258163567c8192f456efeeea933b95307fb7033903dc637f54121a";
 const DESKTOP_SIDEBAR_COLLAPSED_WIDTH = 96;
@@ -1613,6 +1614,7 @@ const hashtagController = createHashtagController({
 });
 const composerUiState = createComposerUiStateController({
   source: sourceText, counter: counterToggle, intro: threadIntroToggle, emoji: threadEmojiToggle,
+  inlineLinkButton: document.querySelector("#composer-inline-link-button"), inlineLinkList: document.querySelector("#composer-inline-links"),
   spacing: markerSpacingToggle, settings: postSettingsButton, clear: clearButton,
   hashtagInput, hashtagAdd: hashtagAddButton, hashtagPlacement: hashtagPlacementSelect,
   lockNote: composerLockNote, postedNote: composerPostedNote, hashtagsPane,
@@ -1950,6 +1952,7 @@ const composerRenderScheduler = createComposerRenderScheduler({
 });
 const composerInputController = createComposerInputController(sourceText, {
   clamp: clampComposerTextLength,
+  syncInlineLinks: (text, edit) => composerInlineLinks.syncSource(text, edit),
   count: countGraphemes,
   split: splitIntoGraphemes,
   limit: MAX_COMPOSER_GRAPHEME_LENGTH,
@@ -2082,12 +2085,25 @@ const composerMentionSearchActions = createComposerMentionSearchActions({
   render: renderSegments,
   saveDraft: queueDraftSave,
 });
+const composerInlineLinkDialog = document.querySelector("#composer-inline-link-dialog");
+const composerInlineLinks = createComposerInlineLinkController({
+  dialog: composerInlineLinkDialog, form: composerInlineLinkDialog.querySelector("form"),
+  label: document.querySelector("#composer-inline-link-text"), url: document.querySelector("#composer-inline-link-url"),
+  remove: document.querySelector("#composer-inline-link-remove"), cancel: document.querySelector("#composer-inline-link-cancel"),
+  error: document.querySelector("#composer-inline-link-error"), template: document.querySelector("#composer-inline-link-item-template"),
+  highlightTemplate: document.querySelector("#composer-inline-highlight-template"),
+}, { translate: t, manualMarker: MANUAL_SPLIT_MARKER, onSourceEdit: composerInputController.process });
+composerInlineLinks.bind(sourceText, document.querySelector("#composer-inline-link-button"), document.querySelector("#composer-inline-links"));
 const composerSegmentRenderer = createComposerSegmentRenderer({
   sourceText, counterToggle, threadIntroToggle, threadEmojiToggle, markerSpacingToggle,
   characterCount, segmentSummary, segmentsPane, segmentsList, segmentTemplate,
   helpTemplate: document.querySelector("#composer-segment-help-template"),
 }, {
   document,
+  inlineLinks: {
+    ...composerInlineLinks,
+    project: (text, links, bodies, prefix) => projectComposerInlineLinks(text, links, bodies, prefix, MANUAL_SPLIT_MARKER),
+  },
   getState: () => ({ activeSegments, segmentOverrides, hashtagPlacement, segmentImages, segmentLinkCards }),
   setState(next) {
     if ("activeSegments" in next) { activeSegments = next.activeSegments; }
@@ -2138,6 +2154,7 @@ const composerDocument = createComposerDocumentController({
     if ("activeSegments" in next) { activeSegments = next.activeSegments; }
   },
   codec: composerThreadFileCodec, version: CURRENT_VERSION_INFO, now: () => new Date().toISOString(),
+  inlineLinks: composerInlineLinks,
   getSegments: getSegmentPayloads, getInteraction: getCurrentPostInteractionSettings,
   getLinkCardSettings, getLanguages: getNormalizedPostLanguagesOrDefault,
   normalizeImages: normalizeSegmentImages, normalizeLinkCard, normalizeLinkCards: normalizeSegmentLinkCards,
@@ -8048,6 +8065,7 @@ function applyTranslations() {
   }
   applicationTranslationRenderer.render();
   // Domain refresh order is page composition, not a dependency of the generic translator.
+  syncLinkCardProviderUi();
   restoreSearchStatusFromResultState();
   renderSearchHashtagSummary();
   renderSearchLanguageSummary();
@@ -8512,7 +8530,8 @@ function renderReplyTargetCard() {
 
 /** Builds current text/media payloads. @returns {object[]} Ordered posting payloads. */
 function getSegmentPayloads() {
-  return buildComposerPostingPayloads({ segments: activeSegments, composedText: currentComposedText, images: segmentImages, cards: segmentLinkCards }, normalizeLinkCard);
+  return buildComposerPostingPayloads({ segments: activeSegments, composedText: currentComposedText,
+    images: segmentImages, cards: segmentLinkCards, inlineLinks: composerInlineLinks.forSection }, normalizeLinkCard);
 }
 
 
@@ -11465,6 +11484,7 @@ const applicationHydration = createApplicationHydrationController({
     usage: normalizeMicrolinkUsage, history: normalizePostingHistory, favorites: normalizeThreadExplorerFavorites,
     searches: normalizeSavedSearches },
   setState: applyHydratedApplicationState,
+  restoreInlineLinks: composerInlineLinks.restore,
   applySearch: applySearchPreferences, restoreSearch: restorePersistedSearchResultState,
   renderSearch: renderSearchResults, restoreSearchStatus: restoreSearchStatusFromResultState,
   consumeReplyUrl: consumeComposerReplyTargetFromUrl, consumeReplyStorage: consumePendingComposerReplyTarget,

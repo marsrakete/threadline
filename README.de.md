@@ -55,6 +55,7 @@ Der Composer nimmt deinen Ausgangstext, teilt ihn in editierbare Abschnitte auf 
 
 Beispiele:
 - Einen längeren Erklär-Thread schreiben und automatisch in postfähige Abschnitte zerlegen lassen.
+- Text markieren und über das Link-Symbol mit einer URL verknüpfen. Ein Klick auf den markierten Link im Text oder unter dem Textfeld öffnet ihn zum Bearbeiten oder Entfernen. Textlinks werden im Entwurf gespeichert.
 - Auf ein bestimmtes Bluesky-Posting antworten oder einen eigenen Thread fortsetzen.
 
 ## Suche

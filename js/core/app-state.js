@@ -106,6 +106,7 @@ export function createApplicationHydrationController(elements, options) {
       options.applyAvatarCache(bundle.accountAvatarCache || { assets: state.accountAvatarAssets || [] });
       elements.identifier.value = state.identifier || "";
       elements.source.value = state.draft || "";
+      options.restoreInlineLinks?.(elements.source.value, state.inlineLinks, document.segmentOverrides);
       options.applyDmCache(bundle.dmPartnerCache);
       elements.password.value = "";
       options.applyService(identity.authAccountService);

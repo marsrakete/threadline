@@ -13,6 +13,17 @@ test("search/override models retain references, row limit and empty/null distinc
 test("history/reply/explorer models preserve sorting, deduplication and flags",()=>{const m=fixture().models;const history=m.history([{url:" x ",createdAt:"2026-01-01"},{url:"x",createdAt:"2026-01-01"},{url:"y",createdAt:"2026-02-01",threadCount:0}]);assert.equal(history.length,2);assert.equal(history[0].url,"y");assert.equal(history[0].threadCount,1);assert.equal(m.reply(null),null);assert.equal(m.reply({mode:"bad",sourceUrl:3,extra:true}).mode,"post");assert.deepEqual(plain(m.explorer({actor:" @@own.test ",accountMode:" all "})),{actor:"own.test",accountMode:"all"});assert.deepEqual(plain(m.explorer(null)),{actor:"",accountMode:"posts"});assert.equal(m.resize("fit"),"fit");assert.equal(m.resize("bad"),"off");assert.equal(m.expert(1),false);assert.equal(m.expert(true),true);});
 test("load retains legacy draft/locale fallbacks and image source precedence",async()=>{const f=fixture();f.data.values={draft:"legacy text",locale:"de",settings:{segmentImages:[],segmentLinkCards:[],desktopLayoutVersion:null,postLanguages:"de-DE"}};const result=await f.service.load({browserLocale:"en"});assert.equal(result.draft,"legacy text");assert.equal(result.locale,"de");assert.equal(result.desktopLayoutVersion,0);assert.deepEqual(plain(result.postLanguages),["de"]);assert.equal(result.authenticated,false);assert.equal(f.calls.find(c=>c[0]==="hydrate")[1],f.data.values.settings.segmentImages);});
 test("draft save stores image metadata then prunes after write",async()=>{const f=fixture();const image={id:"one",dataUrl:"data:image/png;base64,AA=="};await f.service.draft({draft:"text",segmentImages:[[image]],segmentOverrides:["keep"],replyTarget:{mode:"thread",sourceUrl:"url"}});assert.deepEqual(f.calls.map(c=>c[0]),["storeImages","write","prune"]);assert.equal(f.data.values.draft.segmentImages[0][0].dataUrl,undefined);assert.equal(f.data.values.draft.replyTarget.mode,"thread");});
+test("draft storage round-trips source and manual section link ranges", async () => {
+  const f = fixture();
+  const inlineLinks = {
+    source: [{ start: 0, end: 4, url: "https://example.test/source" }],
+    sections: [[{ start: 0, end: 4, url: "https://example.test/section" }]],
+  };
+  await f.service.draft({ draft: "open", segmentOverrides: ["read"], inlineLinks });
+  assert.deepEqual(plain((await f.service.load()).inlineLinks), inlineLinks);
+  await f.service.draft({ draft: "" });
+  assert.equal((await f.service.load()).inlineLinks, null);
+});
 
 test("unreadable encrypted accounts do not block loading drafts and settings", async () => {
   const f = fixture();

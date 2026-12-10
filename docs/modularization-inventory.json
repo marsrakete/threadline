@@ -5,7 +5,7 @@
   "method": "AST inventory of every top-level named function, not a function-length filter. Category is structural evidence, not a completion verdict. Shared-state reads/writes include nested callbacks; property mutation requires the manual review described in MODULARIZATION-AUDIT.md.",
   "files": {
     "app.js": {
-      "sourceSha256": "5b87e8b080a0654b6245dd624c021d4100c3ec7c6c8756112456e6ef6fa4e3c6",
+      "sourceSha256": "d29d5b842a3be0919e158b92d4c459832b89eb7a426f470b4ffe656afe357e9e",
       "functionCount": 661,
       "unresolvedBindings": [],
       "domains": {
@@ -6420,7 +6420,7 @@
       ]
     },
     "sw.js": {
-      "sourceSha256": "1fa48d48cf91363a696ff1e3964ea7bdc6d9917d3f4aea4f231308f4a76e89ca",
+      "sourceSha256": "79c0d95bd198cf88a1b58937d33ad3fdd53d7672a63b58c97093df9f346480dc",
       "functionCount": 112,
       "unresolvedBindings": [],
       "domains": {

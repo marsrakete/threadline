@@ -1665,7 +1665,9 @@ async function prepareSearch(page) {
       } else if (message.type === "VERIFY_SESSION") {
         result = { ...account, accounts: [account], authenticated: true };
       } else if (message.type === "PUBLISH_THREAD") {
-        result = { handle: account.handle, posts: [{ uri: `at://${account.did}/app.bsky.feed.post/card`, cid: "card" }] };
+        result = { handle: account.handle, posts: message.payload.segments.map((_, index) => ({
+          uri: `at://${account.did}/app.bsky.feed.post/${index}`, cid: String(index),
+        })) };
       } else if (message.type === "SAVE_SETTINGS") {
         state.saved = message.payload;
         sessionStorage.setItem("search-test-settings", JSON.stringify(message.payload));
@@ -2053,7 +2055,10 @@ test("posting a Microlink card uploads the image saved through Bluesky when the 
   page.on("pageerror", (error) => errors.push(error.message));
   await prepareSearch(page);
   await page.addInitScript(() => {
-    sessionStorage.setItem("search-test-settings", JSON.stringify({ linkCardProvider: "microlink" }));
+    sessionStorage.setItem("search-test-settings", JSON.stringify({
+      linkCardProvider: "microlink",
+      linkCardMicrolinkUsage: { date: new Date().toISOString().slice(0, 10), count: 4 },
+    }));
   });
   const url = "https://example.test/article";
   const imageUrl = "https://example.test/preview.png";
@@ -2081,11 +2086,17 @@ test("posting a Microlink card uploads the image saved through Bluesky when the 
 
   await page.goto("/");
   await expect(page.locator("#language-select")).toHaveValue("en");
+  await page.locator("#settings-button").click();
+  await expect(page.locator("#link-card-provider-note")).toContainText("4/5. Remaining: 1.");
+  await page.locator("#settings-dialog").press("Escape");
   await page.locator("#source-text").fill("Draft with an external link card");
   await page.locator(".segment-link-card-manual-button").first().dispatchEvent("click");
+  await expect(page.locator("#link-card-provider-state")).toContainText("4/5");
   await page.locator("#link-card-url-input").fill(url);
   await page.locator("#link-card-create-button").click();
   await expect(page.locator(".segment-link-card-preview strong")).toHaveText("Open Graph title");
+  await expect(page.locator("#link-card-provider-note")).toContainText("5/5. Remaining: 0.");
+  await expect(page.locator(".segment-link-card-manual-button").first()).toBeDisabled();
   await expect(page.locator(".segment-link-card-preview img")).toHaveAttribute("src", /^data:image\/png/);
   await expect.poll(() => page.locator(".segment-link-card-preview img").evaluate((element) => element.naturalWidth)).toBe(1);
   await page.locator("#publish-button").click();
@@ -2101,6 +2112,151 @@ test("posting a Microlink card uploads the image saved through Bluesky when the 
   expect(metadataRequests).toBe(1);
   expect(proxiedDownloads).toBe(1);
   expect(errors).toEqual([]);
+});
+
+/**
+ * Locates the visible first line of a link mark in its native textarea.
+ * @param {import("@playwright/test").Locator} mark - The mirrored highlight.
+ * @returns {Promise<{x: number, y: number}>} Click or tap coordinates.
+ */
+async function inlineLinkPoint(mark) {
+  await expect(mark).toBeVisible();
+  await expect(mark).toHaveCSS("text-decoration-line", "underline");
+  return mark.evaluate((element) => {
+    const text = element.closest(".composer-inline-editor").querySelector("textarea");
+    const visible = text.getBoundingClientRect();
+    const rect = element.getClientRects()[0];
+    if (rect.left < visible.left || rect.top < visible.top || rect.bottom > visible.bottom) {
+      const mirror = element.parentElement;
+      throw new Error(JSON.stringify({
+        mark: rect.toJSON(), editor: visible.toJSON(), clip: mirror.parentElement.getBoundingClientRect().toJSON(),
+        scrollTop: text.scrollTop, scrollHeight: text.scrollHeight, mirrorHeight: mirror.offsetHeight,
+        textareaStyle: [getComputedStyle(text).font, getComputedStyle(text).padding, getComputedStyle(text).whiteSpace],
+        mirrorStyle: [getComputedStyle(mirror).font, getComputedStyle(mirror).padding, getComputedStyle(mirror).whiteSpace],
+      }));
+    }
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+}
+
+test("Composer text links can be added, edited, restored, published and removed", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await prepareSearch(page);
+  await page.goto("/");
+  await expect(page.locator("#language-select")).toHaveValue("en");
+  const source = page.locator("#source-text");
+  const linkButton = page.locator("#composer-inline-link-button");
+  const dialog = page.locator("#composer-inline-link-dialog");
+  const label = dialog.locator("#composer-inline-link-text");
+  const url = dialog.locator("#composer-inline-link-url");
+  const save = dialog.getByRole("button", { name: "Save link" });
+  const cards = page.locator(".segment-card");
+
+  await source.fill("😀 Seite %% 😀 Seite");
+  await source.evaluate((element) => element.setSelectionRange(element.value.lastIndexOf("Seite"), element.value.length));
+  await linkButton.click();
+  await expect(label).toHaveValue("Seite");
+  await url.fill("javascript:alert(1)");
+  await save.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await url.fill("https://example.test/first");
+  await save.click();
+  await expect(cards.first().locator(".composer-inline-link-item")).toHaveCount(0);
+  await expect(cards.nth(1).locator(".composer-inline-link-item")).toHaveText("Seite");
+  await expect(cards.nth(1).locator(".segment-inline-link-heading")).toHaveText("Links in this section");
+  await expect(cards.nth(1).locator(".segment-inline-link-heading")).toBeVisible();
+  await expect(cards.first().locator(".segment-inline-link-heading")).toBeHidden();
+
+  const sourceMark = page.locator(".composer-inline-editor").filter({ has: source }).locator("mark");
+  await source.scrollIntoViewIfNeeded();
+  await expect(sourceMark).toHaveText("Seite");
+  const sourcePoint = await inlineLinkPoint(sourceMark);
+  await page.mouse.click(sourcePoint.x, sourcePoint.y);
+  await expect(dialog).toBeVisible();
+  await expect(url).toHaveValue("https://example.test/first");
+  await label.fill("Ausstellung");
+  await url.fill("https://example.test/second");
+  await save.click();
+  await expect(cards.nth(1).locator(".composer-inline-link-item")).toHaveText("Ausstellung");
+  await expect.poll(() => page.evaluate(() => window.__search.calls
+    .filter((message) => message.type === "SAVE_DRAFT").at(-1)?.payload.inlineLinks?.source[0]?.url))
+    .toBe("https://example.test/second");
+  await page.evaluate(() => {
+    const saved = window.__search.calls.filter((message) => message.type === "SAVE_DRAFT").at(-1).payload;
+    sessionStorage.setItem("search-test-settings", JSON.stringify(saved));
+  });
+  await page.reload();
+  await expect(page.locator("#composer-inline-links button")).toHaveText("Ausstellung");
+  const link = cards.nth(1).locator(".composer-inline-link-item");
+  await cards.nth(1).locator("textarea").scrollIntoViewIfNeeded();
+  const sectionMark = cards.nth(1).locator("mark");
+  await expect(sectionMark).toHaveText("Ausstellung");
+  const sectionPoint = await inlineLinkPoint(sectionMark);
+  await page.mouse.click(sectionPoint.x, sectionPoint.y);
+  await expect(dialog).toBeVisible();
+  await expect(url).toHaveValue("https://example.test/second");
+  await url.fill("https://example.test/final");
+  await save.click();
+  await expect.poll(() => page.evaluate(() => window.__search.calls
+    .filter((message) => message.type === "SAVE_DRAFT").at(-1)?.payload.inlineLinks?.sections?.[1]?.[0]?.url))
+    .toBe("https://example.test/final");
+
+  await page.locator("#publish-button").click();
+  const confirm = page.locator("#confirm-dialog-confirm-button");
+  await confirm.click();
+  await confirm.click();
+  const result = page.locator("#publish-result-dialog");
+  await expect(result).toBeVisible();
+  const sent = await page.evaluate(() => window.__search.calls.find((message) => message.type === "PUBLISH_THREAD").payload.segments);
+  expect(sent[0].inlineLinks).toBeUndefined();
+  expect(sent[1].inlineLinks).toEqual([{ start: 3, end: 14, url: "https://example.test/final" }]);
+  expect(sent[1].text.slice(3, 14)).toBe("Ausstellung");
+  await result.press("Escape");
+  await link.click();
+  await dialog.getByRole("button", { name: "Remove link" }).click();
+  await expect(link).toHaveCount(0);
+  await expect(cards.nth(1).locator("mark")).toHaveCount(0);
+  await expect(cards.nth(1).locator(".segment-inline-link-heading")).toBeHidden();
+  await expect(cards.nth(1).locator("textarea")).toHaveValue(/Ausstellung/);
+  const firstText = cards.first().locator("textarea");
+  await firstText.evaluate((element) => element.setSelectionRange(0, 0));
+  await cards.first().locator(".segment-inline-link-button").click();
+  await expect(label).toHaveValue("");
+  await label.fill("Mehr");
+  await url.fill("https://example.test/more");
+  await save.click();
+  await expect(cards.first().locator(".composer-inline-link-item")).toHaveText("Mehr");
+  expect(errors).toEqual([]);
+});
+
+test.describe("Composer text links on touch", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("a link stays aligned and editable after scrolling the source textarea", async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await prepareSearch(page);
+    await page.goto("/");
+    const source = page.locator("#source-text");
+    const content = `${"Eine längere Zeile vor dem Link.\n".repeat(12)}Letzter Link`;
+    await source.fill(content);
+    await source.evaluate((text) => text.setSelectionRange(text.value.lastIndexOf("Letzter Link"), text.value.length));
+    await page.locator("#composer-inline-link-button").tap();
+    await page.locator("#composer-inline-link-url").fill("https://example.test/touch");
+    await page.locator("#composer-inline-link-dialog button[type=submit]").tap();
+    await source.evaluate((text) => { text.scrollTop = text.scrollHeight; });
+    const mark = page.locator(".composer-inline-editor").filter({ has: source }).locator("mark");
+    await expect(mark).toHaveText("Letzter Link");
+    await expect.poll(() => source.evaluate((text) => {
+      const mirror = text.parentElement.querySelector(".composer-inline-highlight-text");
+      return text.scrollTop > 0 && new DOMMatrix(getComputedStyle(mirror).transform).m42 === -text.scrollTop;
+    })).toBe(true);
+    const point = await inlineLinkPoint(mark);
+    await page.touchscreen.tap(point.x, point.y);
+    await expect(page.locator("#composer-inline-link-url")).toHaveValue("https://example.test/touch");
+    expect(errors).toEqual([]);
+  });
 });
 
 for(const pathname of ["/","/tools.html"]){

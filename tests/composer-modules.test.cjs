@@ -1555,12 +1555,12 @@ test("Composer provider availability preserves proxy fallback and metadata-free 
 test("Composer provider usage resets daily, enforces budget and records before persistence", async () => {
   const module = await importProjectModule("js/composer/composer-link-card-providers.js");
   let today = "2026-10-08";
-  let usage = { date: today, count: 24 };
+  let usage = { date: today, count: 4 };
   let fail = false;
   const saved = [];
   const controller = module.createComposerProviderUsageController({
     getUsage: () => usage, setUsage: (value) => { usage = value; }, getToday: () => today,
-    limit: 25, persist: async () => {
+    limit: 5, persist: async () => {
       saved.push({ ...usage });
       if (fail) { throw new Error("storage"); }
     },
@@ -1568,12 +1568,12 @@ test("Composer provider usage resets daily, enforces budget and records before p
   assert.equal(controller.canUse(), true);
   assert.equal(controller.remaining(), 1);
   await controller.record();
-  assert.deepEqual(saved, [{ date: today, count: 25 }]);
+  assert.deepEqual(saved, [{ date: today, count: 5 }]);
   assert.equal(controller.canUse(), false);
   assert.equal(controller.remaining(), 0);
   fail = true;
   await assert.rejects(controller.record(), /storage/);
-  assert.equal(usage.count, 26);
+  assert.equal(usage.count, 6);
   assert.equal(controller.remaining(), 0);
   today = "2026-10-09";
   assert.deepEqual(controller.state(), { date: today, count: 0 });
@@ -2087,6 +2087,27 @@ function createSplitterHelpers() {
     },
   };
 }
+
+test("Composer link ranges retain their occurrence through edits and decorated section splitting", async () => {
+  const links = await importProjectModule("js/composer/composer-inline-links.js");
+  const url = "https://example.test/article";
+  const before = "😀 Seite Seite";
+  const existing = [{ start: 9, end: 14, url }];
+  assert.deepEqual(links.normalizeComposerInlineLinks(before, [
+    { start: 1, end: 3, url }, { start: 3, end: 8, url: "javascript:alert(1)" }, ...existing,
+  ]), existing);
+  assert.deepEqual(links.rebaseComposerInlineLinks(before, "😀 Seite Seite Seite", existing, {
+    start: 3, oldEnd: 3, newEnd: 9,
+  }), [{ start: 15, end: 20, url }]);
+  assert.deepEqual(links.rebaseComposerInlineLinks(before, "😀 Seite Link", existing, {
+    start: 9, oldEnd: 14, newEnd: 13,
+  }), []);
+  const composed = "Seite %% 😀 Seite geht weiter";
+  const start = composed.lastIndexOf("Seite");
+  const projected = links.projectComposerInlineLinks(composed, [{ start, end: composed.length, url }],
+    ["Seite", "😀 Seite geht", "weiter"], "#kunst\n".length, "%%");
+  assert.deepEqual(projected, [[], [{ start: 10, end: 20, url }], [{ start: 7, end: 13, url }]]);
+});
 
 test("composer splitter normalizes, tokenizes and preserves manual chunks", async () => {
   const splitter = await importProjectModule("js/composer/composer-splitter.js");

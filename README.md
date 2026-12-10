@@ -55,6 +55,7 @@ The composer takes your source text, splits it into editable segments, and keeps
 
 Examples:
 - Write a longer explanation thread and let Threadline split it into post-sized parts.
+- Select text and use the link icon to attach a URL. Click the highlighted text or the link below the field to edit or remove it. Text links are saved in the draft.
 - Reply to a specific Bluesky post or continue one of your existing threads.
 
 ## Search

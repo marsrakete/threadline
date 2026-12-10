@@ -40,12 +40,18 @@ export function createComposerSegmentRenderer(elements, options) {
     const appendThreadIntro = threadIntroToggle.checked;
     const appendThreadEmoji = threadEmojiToggle.checked;
     const addMarkerSpacing = markerSpacingToggle.checked;
-    const currentComposedText = buildComposedText(text);
+    let sourceOffset = 0;
+    const currentComposedText = buildComposedText(text, (offset) => { sourceOffset = offset; });
+    const inlineLinks = options.inlineLinks;
+    const composedLinks = inlineLinks?.forComposedText(text, sourceOffset) || [];
+    let generatedLinks = [];
     const selectedHashtagText = getSelectedHashtagText();
     let generatedSegments = [];
     if (currentComposedText.trim()) {
       generatedSegments = splitIntoSegments(currentComposedText, useCounters, appendThreadIntro,
-        appendThreadEmoji, addMarkerSpacing, hashtagPlacement, selectedHashtagText);
+        appendThreadEmoji, addMarkerSpacing, hashtagPlacement, selectedHashtagText, (bodies, prefixLength) => {
+          generatedLinks = inlineLinks?.project(currentComposedText, composedLinks, bodies, prefixLength) || [];
+        });
     }
     if (!preserveOverrides) {
       clearMentionSync();
@@ -58,6 +64,7 @@ export function createComposerSegmentRenderer(elements, options) {
       segmentOverrides = null;
     }
     setState({ activeSegments, segmentOverrides, appendThreadIntro, appendThreadEmoji, addMarkerSpacing, currentComposedText });
+    inlineLinks?.setSections(activeSegments, generatedLinks, preserveOverrides && Boolean(state.segmentOverrides));
     syncSegmentImages(activeSegments.length);
     syncSegmentLinkCards(activeSegments.length);
     const { segmentImages, segmentLinkCards } = getState();
@@ -155,7 +162,8 @@ export function createComposerSegmentRenderer(elements, options) {
       void updateSegmentMentionDisplay(index, mentionContainer, segment, currentMentionVersion);
 
       segmentsList.appendChild(fragment);
-      autoSizeTextarea(segmentsList.lastElementChild.querySelector(".segment-text"));
+      autoSizeTextarea(textarea);
+      inlineLinks?.bind(textarea, segmentContext.inlineLinkButton, segmentContext.inlineLinkList, index);
     });
 
     if (preserveView && segmentsPane) {
@@ -235,6 +243,8 @@ export function createComposerSegmentRenderContext(template, documentObject = nu
     lengthLabel: fragment.querySelector(".segment-length"),
     warningLabel: fragment.querySelector(".segment-warning"),
     textarea: fragment.querySelector(".segment-text"),
+    inlineLinkButton: fragment.querySelector(".segment-inline-link-button"),
+    inlineLinkList: fragment.querySelector(".segment-inline-links"),
     mentionContainer: fragment.querySelector(".segment-mentions"),
     addImagesButton: fragment.querySelector(".segment-add-image-button"),
     linkCardButton: fragment.querySelector(".segment-link-card-button"),

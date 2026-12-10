@@ -69,6 +69,7 @@ const MODULE_TESTS = {
   "js/atproto/atproto-session.js": "tests/worker-contract.test.cjs",
   "js/atproto/atproto-worker.js": "tests/worker-contract.test.cjs",
   "js/composer/composer-images.js": "tests/composer-modules.test.cjs",
+  "js/composer/composer-inline-links.js": "tests/composer-modules.test.cjs",
   "js/composer/composer-link-cards.js": "tests/composer-modules.test.cjs",
   "js/composer/composer-main.js": "tests/composer-main.test.cjs",
   "js/composer/composer-mentions.js": "tests/composer-modules.test.cjs",

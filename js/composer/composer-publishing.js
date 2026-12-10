@@ -43,7 +43,16 @@ export function buildComposerPostingPayloads(state, normalizeCard) {
   return getComposerPostingTexts(state.segments, state.composedText).map((text, index) => {
     let images = [];
     if (Array.isArray(state.images?.[index])) { images = state.images[index]; }
-    return { text, images, externalCard: normalizeCard(state.cards?.[index]) };
+    const payload = { text, images, externalCard: normalizeCard(state.cards?.[index]) };
+    const ranges = state.inlineLinks?.(index);
+    if (ranges?.length) {
+      const untrimmed = String(state.segments?.[index] || state.composedText || "");
+      const leading = untrimmed.length - untrimmed.trimStart().length;
+      payload.inlineLinks = ranges.map((link) => ({
+        start: Math.max(0, link.start - leading), end: Math.min(text.length, link.end - leading), url: link.url,
+      })).filter((link) => link.end > link.start);
+    }
+    return payload;
   });
 }
 
@@ -244,7 +253,9 @@ export async function prepareComposerPublishSegments(segments = [], options = {}
         thumb: await options.prepareLinkCardThumbnail(externalCard),
       };
     }
-    preparedSegments.push({ text: segment.text, images: preparedImages, externalCard: preparedExternalCard });
+    const prepared = { text: segment.text, images: preparedImages, externalCard: preparedExternalCard };
+    if (segment.inlineLinks?.length) { prepared.inlineLinks = segment.inlineLinks; }
+    preparedSegments.push(prepared);
   }
   return preparedSegments;
 }

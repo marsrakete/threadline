@@ -6178,6 +6178,77 @@ body.theme-dark .network-list-button {
   border: 1px solid rgba(106, 145, 201, 0.12);
 }
 
+.composer-inline-editor {
+  position: relative;
+}
+
+.composer-inline-editor textarea {
+  display: block;
+}
+
+.composer-inline-highlight {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.composer-inline-highlight-text {
+  box-sizing: border-box;
+  width: 100%;
+  color: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.composer-inline-highlight-mark {
+  color: transparent;
+  background-color: rgba(36, 161, 145, 0.22);
+  text-decoration: underline var(--accent-strong);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.16em;
+}
+
+.segment-inline-link-summary:not([hidden]) {
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin-block: 0.35rem;
+}
+
+.segment-inline-link-heading {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.segment-inline-link-summary .composer-inline-links {
+  min-width: 0;
+  margin: 0;
+}
+
+.composer-inline-links:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-block: 0.35rem;
+}
+
+.composer-inline-link-item {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+}
+
+.composer-inline-link-button {
+  line-height: 1;
+}
+
+#composer-inline-link-text {
+  min-height: 4rem;
+}
+
 .segment-header {
   display: flex;
   justify-content: space-between;

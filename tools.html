@@ -237,9 +237,14 @@
 
               <div class="help-heading">
                 <label class="composer-label" for="source-text" data-i18n="sourceLabel">Ausgangstext</label>
+                <button id="composer-inline-link-button" type="button" class="ghost-button composer-inline-link-button" title="Textlink einfügen oder bearbeiten" aria-label="Textlink einfügen oder bearbeiten" data-i18n-title="composerInlineLinkAction" data-i18n-aria-label="composerInlineLinkAction"><span aria-hidden="true">🔗</span></button>
                 <button type="button" class="help-trigger" data-help-topic="composer_input" aria-label="Hilfe zu diesem Bereich" title="Hilfe zu diesem Bereich">?</button>
               </div>
-              <textarea id="source-text" placeholder="Schreibe hier deinen Post oder einen längeren Thread-Entwurf …" data-i18n-placeholder="sourcePlaceholder"></textarea>
+              <div class="composer-inline-editor">
+                <textarea id="source-text" placeholder="Schreibe hier deinen Post oder einen längeren Thread-Entwurf …" data-i18n-placeholder="sourcePlaceholder"></textarea>
+                <div class="composer-inline-highlight" aria-hidden="true" hidden><div class="composer-inline-highlight-text"></div></div>
+              </div>
+              <div id="composer-inline-links" class="composer-inline-links" hidden></div>
               <p id="composer-input-warning" class="settings-note" hidden></p>
 
               <div class="composer-meta">
@@ -2373,6 +2378,33 @@
       </form>
     </dialog>
 
+    <dialog id="composer-inline-link-dialog" class="settings-dialog" aria-labelledby="composer-inline-link-title">
+      <form method="dialog" class="settings-sheet">
+        <h2 id="composer-inline-link-title" data-i18n="composerInlineLinkTitle">Textlink</h2>
+        <label class="settings-field" for="composer-inline-link-text">
+          <span data-i18n="composerInlineLinkText">Linktext</span>
+          <textarea id="composer-inline-link-text" rows="2"></textarea>
+        </label>
+        <label class="settings-field" for="composer-inline-link-url">
+          <span data-i18n="composerInlineLinkUrl">Ziel-URL</span>
+          <input id="composer-inline-link-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://example.com/">
+        </label>
+        <p id="composer-inline-link-error" class="settings-note" role="alert" hidden></p>
+        <div class="settings-actions">
+          <button type="submit" data-i18n="composerInlineLinkSave">Link speichern</button>
+          <button id="composer-inline-link-remove" type="button" class="ghost-button" data-i18n="composerInlineLinkRemove" hidden>Link entfernen</button>
+          <button id="composer-inline-link-cancel" type="button" class="ghost-button" data-i18n="cancelButton">Abbrechen</button>
+        </div>
+      </form>
+    </dialog>
+
+    <template id="composer-inline-link-item-template">
+      <button type="button" class="ghost-button composer-inline-link-item"></button>
+    </template>
+    <template id="composer-inline-highlight-template">
+      <mark class="composer-inline-highlight-mark"></mark>
+    </template>
+
     <dialog id="link-card-dialog" class="settings-dialog">
       <form method="dialog" class="settings-sheet link-card-sheet">
         <div class="section-heading settings-heading">
@@ -2469,9 +2501,17 @@
         <div class="segment-header">
           <span class="segment-index"></span>
           <span class="segment-length"></span>
+          <button type="button" class="ghost-button composer-inline-link-button segment-inline-link-button" title="Textlink einfügen oder bearbeiten" aria-label="Textlink einfügen oder bearbeiten"><span aria-hidden="true">🔗</span></button>
         </div>
         <p class="settings-note segment-warning" hidden></p>
-        <textarea class="segment-text" rows="5"></textarea>
+        <div class="composer-inline-editor">
+          <textarea class="segment-text" rows="5"></textarea>
+          <div class="composer-inline-highlight" aria-hidden="true" hidden><div class="composer-inline-highlight-text"></div></div>
+        </div>
+        <div class="segment-inline-link-summary" hidden>
+          <span class="segment-inline-link-heading" data-i18n="composerInlineLinksInSection">Links im Abschnitt</span>
+          <div class="composer-inline-links segment-inline-links" hidden></div>
+        </div>
         <div class="segment-mentions" hidden></div>
         <div class="segment-image-actions">
           <button type="button" class="ghost-button segment-add-image-button" data-i18n="addImagesButton">Bilder laden</button>

@@ -90,6 +90,7 @@ const APP_SHELL = [
   "./js/composer/composer-splitter.js",
   "./js/composer/composer-images.js",
   "./js/composer/composer-link-cards.js",
+  "./js/composer/composer-inline-links.js",
   "./js/composer/composer-history.js",
   "./js/composer/composer-mentions.js",
   "./js/composer/composer-page.js",

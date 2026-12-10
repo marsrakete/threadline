@@ -19,15 +19,21 @@ globalThis.createThreadlineRichTextService = function createThreadlineRichTextSe
    * @param {string} text - Post text that may contain `@handle` mentions.
    * @param {object} auth - Authenticated account used for DID resolution.
    * @param {Map<string, string|null>} cache - Shared DID cache for the publish run.
+   * @param {Array<object>} inlineFacets - Explicit links whose labels should not resolve as mentions.
    * @returns {Promise<{ facets: object[], unresolvedHandles: string[] }>} Mention facets plus unresolved handles.
    */
-  async function parseMentionFacets(text, auth, cache) {
+  async function parseMentionFacets(text, auth, cache, inlineFacets = []) {
     const facets = [];
     const unresolvedHandles = [];
     const unresolvedSeen = new Set();
     const candidates = parseMentionCandidates(text);
 
     for (const candidate of candidates) {
+      const index = {
+        byteStart: utf16IndexToUtf8Index(text, candidate.start),
+        byteEnd: utf16IndexToUtf8Index(text, candidate.end),
+      };
+      if (inlineFacets.some((facet) => facetRangesOverlap(facet.index, index))) { continue; }
       const did = await resolveHandleToDid(candidate.handle, auth, cache);
       if (!did) {
         if (!unresolvedSeen.has(candidate.handle)) {
@@ -38,10 +44,7 @@ globalThis.createThreadlineRichTextService = function createThreadlineRichTextSe
       }
 
       facets.push({
-        index: {
-          byteStart: utf16IndexToUtf8Index(text, candidate.start),
-          byteEnd: utf16IndexToUtf8Index(text, candidate.end),
-        },
+        index,
         features: [
           {
             $type: "app.bsky.richtext.facet#mention",
@@ -58,21 +61,54 @@ globalThis.createThreadlineRichTextService = function createThreadlineRichTextSe
   }
 
   /**
+   * Validates explicit link ranges and converts their textarea offsets to Bluesky byte offsets.
+   * @param {string} text - Final post text.
+   * @param {Array<object>} ranges - Explicit links with UTF-16 offsets.
+   * @returns {Array<object>} Valid, non-overlapping link facets.
+   */
+  function explicitLinkFacets(text, ranges) {
+    if (!Array.isArray(ranges)) { return []; }
+    const facets = [];
+    for (const range of ranges) {
+      const start = range?.start;
+      const end = range?.end;
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > text.length
+          || !text.slice(start, end).trim() || /[\uDC00-\uDFFF]/u.test(text[start]) || /[\uDC00-\uDFFF]/u.test(text[end] || "")) {
+        continue;
+      }
+      let uri;
+      try {
+        const url = new URL(range.url);
+        if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password) { continue; }
+        uri = url.href;
+      } catch {
+        continue;
+      }
+      const index = { byteStart: utf16IndexToUtf8Index(text, start), byteEnd: utf16IndexToUtf8Index(text, end) };
+      if (facets.some((facet) => facetRangesOverlap(facet.index, index))) { continue; }
+      facets.push({ index, features: [{ $type: "app.bsky.richtext.facet#link", uri }] });
+    }
+    return facets;
+  }
+
+  /**
    * Builds Bluesky rich-text facets for links, mentions, and hashtags.
    * @param {string} text - Raw post text.
    * @param {object} auth - Authenticated account used for mention DID resolution.
    * @param {Map<string, string|null>} resolveCache - Shared DID cache for the publish run.
+   * @param {Array<object>} inlineLinks - Explicit links for this post.
    * @returns {Promise<{ facets: object[]|undefined, unresolvedHandles: string[] }>} Built facets plus unresolved mention handles.
    */
-  async function buildRichTextFacets(text, auth, resolveCache) {
+  async function buildRichTextFacets(text, auth, resolveCache, inlineLinks = []) {
+    const explicit = explicitLinkFacets(text, inlineLinks);
     const linkFacets = parseLinkFacets(text);
     const hashtagFacets = parseHashtagFacets(text);
-    const mentionResult = await parseMentionFacets(text, auth, resolveCache);
+    const mentionResult = await parseMentionFacets(text, auth, resolveCache, explicit);
     const mentionFacets = mentionResult.facets;
     const combined = [...linkFacets, ...mentionFacets, ...hashtagFacets]
       .sort((left, right) => left.index.byteStart - right.index.byteStart);
 
-    const accepted = [];
+    const accepted = [...explicit];
     for (const facet of combined) {
       if (accepted.some((entry) => facetRangesOverlap(entry.index, facet.index))) {
         continue;
@@ -81,6 +117,7 @@ globalThis.createThreadlineRichTextService = function createThreadlineRichTextSe
     }
 
     if (accepted.length > 0) {
+      accepted.sort((left, right) => left.index.byteStart - right.index.byteStart);
       return {
         facets: accepted,
         unresolvedHandles: mentionResult.unresolvedHandles,

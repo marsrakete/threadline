@@ -53,15 +53,18 @@ export function createComposerTextService(options) {
 
   /**
    * Combines source text and selected hashtags at their configured placement.
-   * @param {*} baseText - baseText supplied by the caller.
+   * @param {string} baseText - Source supplied by the caller.
+   * @param {Function} onSourceOffset - Receives the position of raw source index zero in the composition.
    * @returns {string} Combines source text and selected hashtags at their configured placement.
    */
-  function buildComposedText(baseText) {
+  function buildComposedText(baseText, onSourceOffset = () => {}) {
     const trimmedBase = baseText.trim();
     const selectedText = getSelectedHashtagText();
     const hashtagPlacement = getHashtagPlacement();
+    const trimStart = baseText.length - baseText.trimStart().length;
 
     if (!selectedText || hashtagPlacement === "all-top" || hashtagPlacement === "all-bottom") {
+      onSourceOffset(-trimStart);
       return trimmedBase;
     }
 
@@ -69,7 +72,11 @@ export function createComposerTextService(options) {
       return selectedText;
     }
 
-    if (hashtagPlacement === "last") { return `${trimmedBase}\n\n${selectedText}`; }
+    if (hashtagPlacement === "last") {
+      onSourceOffset(-trimStart);
+      return `${trimmedBase}\n\n${selectedText}`;
+    }
+    onSourceOffset(selectedText.length + 2 - trimStart);
     return `${selectedText}\n\n${trimmedBase}`;
   }
 
@@ -188,9 +195,10 @@ export function createComposerTextService(options) {
    * @param {*} withMarkerSpacing - withMarkerSpacing supplied by the caller.
    * @param {*} repeatedHashtagMode - repeatedHashtagMode supplied by the caller.
    * @param {*} selectedHashtagText - selectedHashtagText supplied by the caller.
+   * @param {Function} onBodies - Receives the undecorated text and repeated-prefix length.
    * @returns {string[]} Splits source text with the configured limits and decorations.
    */
-  function splitIntoSegments(text, withCounters, withThreadIntro, withThreadEmoji, withMarkerSpacing, repeatedHashtagMode, selectedHashtagText) {
+  function splitIntoSegments(text, withCounters, withThreadIntro, withThreadEmoji, withMarkerSpacing, repeatedHashtagMode, selectedHashtagText, onBodies) {
     return splitComposerIntoSegments(text, {
       manualMarker: MANUAL_SPLIT_MARKER,
       maxPostLength: MAX_POST_LENGTH,
@@ -201,6 +209,7 @@ export function createComposerTextService(options) {
       withMarkerSpacing,
       repeatedHashtagMode,
       selectedHashtagText,
+      onBodies,
     }, {
       createPostTextLimit,
       getPostTextMetrics,
@@ -399,9 +408,15 @@ export function splitComposerIntoSegments(text, options, helpers) {
   const hasDecorations = options.withCounters || options.withThreadIntro || options.withThreadEmoji
     || (options.selectedHashtagText && (options.repeatedHashtagMode === "all-top" || options.repeatedHashtagMode === "all-bottom"));
   if (!hasDecorations) {
-    return helpers.splitChunksGreedy(manualChunks, () => fullPostLimit);
+    const segments = helpers.splitChunksGreedy(manualChunks, () => fullPostLimit);
+    options.onBodies?.(segments, 0);
+    return segments;
   }
 
+  let prefixLength = 0;
+  if (options.selectedHashtagText && options.repeatedHashtagMode === "all-top") {
+    prefixLength = options.selectedHashtagText.length + 1;
+  }
   const estimatedMetrics = manualChunks.reduce((sum, chunk) => {
     const metrics = helpers.getPostTextMetrics(chunk);
     return { graphemeCount: sum.graphemeCount + metrics.graphemeCount, utf8ByteCount: sum.utf8ByteCount + metrics.utf8ByteCount };
@@ -413,6 +428,7 @@ export function splitComposerIntoSegments(text, options, helpers) {
       return subtractComposerPostTextLimit(fullPostLimit, reserveForSuffix(segmentIndex, guess));
     });
     if (segments.length === guess) {
+      options.onBodies?.(segments, prefixLength);
       return helpers.decorateSegments(segments, options);
     }
     guess = segments.length;
@@ -421,5 +437,6 @@ export function splitComposerIntoSegments(text, options, helpers) {
   const fallbackSegments = helpers.splitChunksGreedy(manualChunks, (segmentIndex) => {
     return subtractComposerPostTextLimit(fullPostLimit, reserveForSuffix(segmentIndex, guess));
   });
+  options.onBodies?.(fallbackSegments, prefixLength);
   return helpers.decorateSegments(fallbackSegments, options);
 }

@@ -268,6 +268,7 @@ export function createComposerInputController(source, options) {
     options.setWarningPending(warningPending);
     options.suppressInput();
     source.setRangeText(text, start, end, "end");
+    options.syncInlineLinks?.(source.value, { start, oldEnd: end, newEnd: start + text.length });
     process(warningPending);
     options.setWarningPending(false);
   }
@@ -417,6 +418,8 @@ export function createComposerUiStateController(elements, options) {
     const hashtagLocked = locked && !options.isArchiveContext() && !options.isSearchContext();
     for (const control of [elements.source, elements.counter, elements.intro, elements.emoji,
       elements.spacing, elements.settings]) { control.disabled = locked; }
+    if (elements.inlineLinkButton) { elements.inlineLinkButton.disabled = locked; }
+    for (const button of elements.inlineLinkList?.children || []) { button.disabled = locked; }
     for (const control of [elements.hashtagInput, elements.hashtagAdd, elements.hashtagPlacement]) {
       control.disabled = hashtagLocked;
     }

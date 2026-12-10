@@ -68,6 +68,7 @@ export function createComposerDocumentController(elements, options) {
   function buildExport() {
     const state = options.getState();
     const segments = options.getSegments();
+    const sourceLinks = options.inlineLinks?.snapshot(false).source;
     return {
       app: "Threadline", exportedAt: options.now(), version: options.version.appVersion,
       cacheVersion: options.version.cacheVersion, schemaVersion: 1,
@@ -78,9 +79,11 @@ export function createComposerDocumentController(elements, options) {
         linkCardProxy: options.getLinkCardSettings(), postLanguages: options.getLanguages(),
         localePreference: state.localePreference, hashtagPlacement: state.hashtagPlacement,
         hashtags: state.hashtags, selectedHashtags: state.selectedHashtags,
+        ...(sourceLinks?.length && { sourceLinks }),
         segments: segments.map((segment, index) => ({
           text: segment.text, images: options.normalizeImages([segment.images])[0] || [],
           externalCard: options.normalizeLinkCard(state.segmentLinkCards[index]),
+          ...(segment.inlineLinks?.length && { inlineLinks: segment.inlineLinks }),
         })),
       },
     };
@@ -137,6 +140,10 @@ export function createComposerDocumentController(elements, options) {
     const appendThreadEmoji = thread.appendThreadEmoji === true;
     const addMarkerSpacing = thread.addMarkerSpacing === true;
     sourceText.value = thread.sourceText || "";
+    options.inlineLinks?.restore(sourceText.value, {
+      source: thread.sourceLinks,
+      sections: importedSegments.filter((entry) => String(entry?.text || "").trim()).map((entry) => entry.inlineLinks),
+    }, segmentOverrides);
     counterToggle.checked = thread.useCounters !== false;
     threadIntroToggle.checked = appendThreadIntro;
     threadEmojiToggle.checked = appendThreadEmoji;
@@ -173,6 +180,7 @@ export function createComposerDocumentController(elements, options) {
     const payload = { draft: sourceText.value, segmentImages: state.segmentImages,
       segmentLinkCards: state.segmentLinkCards, segmentOverrides: state.segmentOverrides,
       replyTarget: state.composerReplyTarget };
+    if (options.inlineLinks) { payload.inlineLinks = options.inlineLinks.snapshot(Boolean(state.segmentOverrides)); }
     return options.enqueueDraft(() => options.saveDraft(payload));
   }
 
@@ -204,6 +212,7 @@ export function createComposerDocumentController(elements, options) {
     });
     if (!confirmed) { return; }
     sourceText.value = "";
+    options.inlineLinks?.restore("");
     options.setState({ activeSegments: [], segmentImages: [], segmentLinkCards: [], segmentOverrides: null });
     options.clearReply({ render: false });
     options.setLocked(false); options.setPosted(false);
