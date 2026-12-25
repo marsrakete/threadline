@@ -2,9 +2,10 @@
  * Builds the localized presentation for a completed publication.
  * @param {object} result - Worker result containing posts, account, web app and rate limit.
  * @param {object} options - Account/web-app fallbacks, URL builder, translator and rate-limit formatter.
- * @returns {object} Dialog text, rate-limit note, post URL and Explorer button label.
+ * @param {Array<object>} segments - Prepared sections in publication order.
+ * @returns {object} Dialog text, rate-limit note, post URL, Explorer label and section cards.
  */
-export function buildComposerPublishResultModel(result, options) {
+export function buildComposerPublishResultModel(result, options, segments = []) {
   const postCount = result.posts?.length || 0;
   const webApp = result.webApp || options.webApp;
   const target = options.getTargetName(webApp);
@@ -12,11 +13,31 @@ export function buildComposerPublishResultModel(result, options) {
   if (postCount > 1) {
     messageKey = "publishResultMessageManyTarget";
   }
+  const publishedSections = [];
+  if (Array.isArray(result.posts)) {
+    result.posts.forEach((post, index) => {
+      const postUrl = options.buildPostUrl(result.handle || options.account, post?.uri, webApp) || "";
+      if (!postUrl) {
+        return;
+      }
+      publishedSections.push({
+        segmentIndex: index + 1,
+        label: options.translate("publishResultSectionLabel", { index: String(index + 1) }),
+        text: String(segments[index]?.text || ""),
+        uri: String(post?.uri || ""),
+        cid: String(post?.cid || ""),
+        createdAt: String(post?.createdAt || ""),
+        editedAt: String(post?.editedAt || ""),
+        url: postUrl,
+      });
+    });
+  }
   return {
     message: options.translate(messageKey, { target }),
     rateLimitMessage: options.formatRateLimit(result.rateLimit, true),
     postUrl: options.buildPostUrl(result.handle || options.account, result.posts?.[0]?.uri, webApp) || "",
     explorerLabel: options.translate("openPostInThreadExplorerButton"),
+    publishedSections,
   };
 }
 
@@ -59,10 +80,11 @@ export function buildComposerPostingPayloads(state, normalizeCard) {
 /**
  * Presents a completed publication in the existing HTML dialog.
  * @param {object} model - Publish result display model.
- * @param {object} elements - Dialog, text, optional rate-limit note, link and optional Explorer button.
+ * @param {object} elements - Dialog, text, section list/template, optional rate-limit note, link and Explorer button.
+ * @param {object} options - Timestamp formatter and translation callback for section cards.
  * @returns {void}
  */
-export function renderComposerPublishResult(model, elements) {
+export function renderComposerPublishResult(model, elements, options = {}) {
   elements.text.textContent = model.message;
   if (elements.rateLimitNote) {
     elements.rateLimitNote.hidden = !model.rateLimitMessage;
@@ -74,6 +96,44 @@ export function renderComposerPublishResult(model, elements) {
     elements.explorerButton.disabled = !model.postUrl;
     elements.explorerButton.dataset.postUrl = model.postUrl;
     elements.explorerButton.textContent = model.explorerLabel;
+  }
+  if (elements.sections && elements.sectionTemplate) {
+    elements.sections.replaceChildren();
+    elements.sections.hidden = model.publishedSections.length === 0;
+    model.publishedSections.forEach((section) => {
+      const fragment = elements.sectionTemplate.content.cloneNode(true);
+      const item = fragment.querySelector(".publish-result-section");
+      const title = fragment.querySelector("[data-publish-result-section-title]");
+      const timestamp = fragment.querySelector("[data-publish-result-section-time]");
+      const text = fragment.querySelector("[data-publish-result-section-text]");
+      const link = fragment.querySelector("[data-publish-result-section-link]");
+      if (!item || !title || !timestamp || !text || !link) {
+        return;
+      }
+      title.textContent = section.label;
+      timestamp.textContent = section.createdAt;
+      timestamp.dateTime = section.createdAt;
+      if (typeof options.formatTimestamp === "function") {
+        timestamp.textContent = options.formatTimestamp(section.createdAt);
+      }
+      text.textContent = section.text;
+      link.href = section.url;
+      const editButton = fragment.querySelector("[data-publish-result-section-edit]");
+      if (editButton) {
+        editButton.dataset.uri = section.uri;
+        editButton.dataset.cid = section.cid;
+        editButton.dataset.createdAt = section.createdAt;
+        editButton.dataset.segmentIndex = String(section.segmentIndex);
+        editButton.dataset.editedAt = section.editedAt;
+        editButton.disabled = Boolean(section.editedAt);
+        if (section.editedAt) {
+          editButton.textContent = options.translate("composerEditSectionAlreadyUsed");
+        } else {
+          editButton.textContent = options.translate("composerEditSectionButton");
+        }
+      }
+      elements.sections.appendChild(fragment);
+    });
   }
   elements.dialog.showModal();
 }
@@ -125,7 +185,7 @@ export function createComposerPublishResultHandlers(options) {
       message = options.translate("statusPublishedMany", { count: result.posts.length });
     }
     options.setStatus(message);
-    options.showResult(result);
+    options.showResult(result, segments);
   }
   /**
    * Reports a failed publication without clearing the draft or reply target.

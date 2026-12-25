@@ -6,12 +6,16 @@ globalThis.createThreadlinePostCheckService = function createThreadlinePostCheck
   for (const name of ["session", "source", "resolve", "request", "base", "root", "thread", "collect", "pds", "xrpc", "error"]) {
     if (typeof options?.[name] !== "function") { throw new TypeError("Post checks require " + name); }
   }
+  if (typeof options?.timeoutSignal !== "function") { throw new TypeError("Post checks require timeoutSignal"); }
+  if (typeof options?.publicRequest !== "function") { throw new TypeError("Post checks require publicRequest"); }
   for (const name of ["mode", "eligibility"]) {
     if (typeof options.models?.[name] !== "function") { throw new TypeError("Post checks require model " + name); }
   }
   const { session: ensureSession, source: parseArchiveThreadSource, resolve: resolveHandleToDid, request: bskyGet,
     base: authXrpcBase, root: getArchiveRootUri, thread: archiveGetPostThread, collect: collectThreadViewPosts,
     pds: resolvePdsForDid, xrpc: xrpcBaseForService, error: createServiceWorkerError,
+    timeoutSignal,
+    publicRequest: bskyGetPublic,
     defaultService: DEFAULT_LOGIN_SERVICE, messages } = options;
   const { mode: normalizeReplyTargetMode, eligibility: evaluateReplyEligibility } = options.models;
   /** Checks existing checkReplyTarget metadata without writing records. @param {object} input - Post URL and optional mode. @returns {Promise<object>} Target/edit metadata. */
@@ -183,7 +187,7 @@ globalThis.createThreadlinePostCheckService = function createThreadlinePostCheck
     if (typeof record.originalText === "string") { originalText = record.originalText; }
     let updatedAt = "";
     if (typeof record.updatedAt === "string") { updatedAt = record.updatedAt; }
-    return {
+    const result = {
       uri: `at://${actorDid}/app.bsky.feed.post/${parsedSource.rkey}`,
       cid: String(recordResponse?.cid || ""),
       actorDid,
@@ -193,7 +197,64 @@ globalThis.createThreadlinePostCheckService = function createThreadlinePostCheck
       createdAt: String(record.createdAt || ""),
       updatedAt,
       isEdited: typeof record.originalText === "string" && typeof record.updatedAt === "string",
+      source: "mu",
+      versions: [],
+      historyAvailable: false,
+      blueskyHistoryAvailable: false,
     };
+    try {
+      const thread = await bskyGetPublic("app.bsky.feed.getPostThread", {
+        uri: result.uri,
+        depth: 1,
+        parentHeight: 0,
+      }, {
+        signal: timeoutSignal(5000),
+      });
+      const threadPost = thread?.thread?.post;
+      if (threadPost?.uri === result.uri &&
+          typeof threadPost.editedAt === "string" && Number.isFinite(Date.parse(threadPost.editedAt))) {
+        result.source = "bluesky";
+        result.isEdited = true;
+        result.updatedAt = threadPost.editedAt;
+        result.text = String(threadPost.record?.text || result.text);
+        result.appViewCid = String(threadPost.cid || "");
+      }
+    } catch { /* Thread metadata is best-effort. The PDS record result remains usable. */ }
+    try {
+      const history = await bskyGetPublic("app.bsky.feed.getPostVersions", { uri: result.uri }, timeoutSignal(5000));
+      const rows = history?.versions;
+      const currentVersionCid = String(result.appViewCid || result.cid || "");
+      if (history?.uri === result.uri && Array.isArray(rows) && rows.length > 0 && rows[0]?.cid === currentVersionCid) {
+        const seen = new Set();
+        let valid = true;
+        for (const row of rows) {
+          if (row?.uri !== result.uri || typeof row.cid !== "string" || !row.cid || seen.has(row.cid) ||
+              typeof row.record?.text !== "string") {
+            valid = false;
+            break;
+          }
+          seen.add(row.cid);
+        }
+        if (valid) {
+          result.blueskyHistoryAvailable = true;
+          if (rows.length > 1) { result.source = "bluesky"; }
+          result.historyAvailable = true;
+          result.versions = rows.slice().reverse().map((row, index, versions) => ({
+            cid: row.cid,
+            text: row.record.text,
+            createdAt: String(row.record.createdAt || ""),
+            editedAt: String(row.editedAt || row.indexedAt || ""),
+            isCurrent: index === versions.length - 1,
+          }));
+          result.originalText = result.versions[0].text;
+          result.text = result.versions[result.versions.length - 1].text;
+          result.createdAt = result.versions[0].createdAt || result.createdAt;
+          result.updatedAt = result.versions[result.versions.length - 1].editedAt;
+          result.isEdited = rows.length > 1;
+        }
+      }
+    } catch { /* Public history is best-effort. The Mu record result remains usable. */ }
+    return result;
   }
 
   return Object.freeze({ reply: checkReplyTarget, edit: checkPostEditMetadata });

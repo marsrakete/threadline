@@ -1,6 +1,6 @@
 importScripts("./version.js");
 
-const APP_VERSION = globalThis.APP_VERSION_INFO?.cacheVersion || "v0";
+const APP_VERSION = String(globalThis.APP_VERSION_INFO?.cacheVersion || "v0").trim();
 const CACHE_NAME = `threadline-${APP_VERSION}`;
 const REMOTE_MEDIA_CACHE_NAME = "threadline-remote-media-v1";
 const APP_SHELL = [
@@ -646,6 +646,10 @@ async function handleMessage(message, port) {
       return unlikePost(message.payload);
     case "PUBLISH_THREAD":
       return publishThread(message.payload, (progress) => port.postMessage({ progress }));
+    case "LOAD_PUBLISHED_POST_FOR_EDIT":
+      return loadPublishedPostForEdit(message.payload);
+    case "EDIT_PUBLISHED_POST":
+      return editPublishedPost(message.payload);
     case "EXPORT_ACCOUNT_ARCHIVE_WAVE":
       return exportAccountArchiveWave(message.payload, (progress) => port.postMessage({ progress }));
     case "IMPORT_ARCHIVE_THREAD_FROM_URL":
@@ -1235,6 +1239,8 @@ function getWorkerPostCheckService() {
       session: ensureSession, source: parseArchiveThreadSource, resolve: resolveHandleToDid, request: bskyGet,
       base: authXrpcBase, root: getArchiveRootUri, thread: archiveGetPostThread, collect: collectThreadViewPosts,
       pds: resolvePdsForDid, xrpc: xrpcBaseForService, error: createServiceWorkerError,
+      timeoutSignal: (milliseconds) => AbortSignal.timeout(milliseconds),
+      publicRequest: (endpoint, params, requestOptions) => bskyGetPublic(endpoint, params, requestOptions.signal),
       defaultService: DEFAULT_LOGIN_SERVICE, messages: globalThis.ThreadlineAdapterMessages, models: workerReplyModels,
     });
   }
@@ -1310,6 +1316,7 @@ function getWorkerPublishService() {
       session: ensureSession, languages: normalizePostLanguageTags, interaction: normalizePostInteractionSettings,
       card: normalizeLinkCard, facets: buildRichTextFacets, upload: uploadBlob,
       gates: (...args) => getWorkerInteractionService().gates(...args), request: bskyFetch,
+      get: bskyGet, parseUri: parseAtUriParts,
       base: xrpcBaseForService, webBase: resolvePostWebBase, blob: Blob, now: () => new Date().toISOString(),
       maxImages: MAX_IMAGES_PER_SEGMENT, defaultService: DEFAULT_LOGIN_SERVICE, messages: globalThis.ThreadlineAdapterMessages,
     });
@@ -1318,3 +1325,7 @@ function getWorkerPublishService() {
 }
 /** Publishes a thread. @param {...unknown} args - Input and progress observer. @returns {Promise<object>} Publish result. */
 function publishThread(...args) { return getWorkerPublishService().publish(...args); }
+/** Loads one published section for direct editing. @param {object} payload - URI/CID reference. @returns {Promise<object>} Editable section snapshot. */
+function loadPublishedPostForEdit(payload) { return getWorkerPublishService().loadForEdit(payload); }
+/** Updates one published section. @param {object} payload - URI/CID and edited text/ALT values. @returns {Promise<object>} Updated section reference. */
+function editPublishedPost(payload) { return getWorkerPublishService().edit(payload); }

@@ -21,6 +21,19 @@ export function buildComposerHistoryEntry(result, segments, options) {
   if (Array.isArray(result.posts)) {
     const postUris = result.posts.map((post) => String(post?.uri || ""));
     if (postUris.some((uri) => uri.startsWith("at://"))) { entry.postUris = postUris; }
+    const publishedSections = [];
+    result.posts.forEach((post, index) => {
+      const uri = String(post?.uri || "").trim();
+      const cid = String(post?.cid || "").trim();
+      const createdAt = String(post?.createdAt || "").trim();
+      if (!uri.startsWith("at://") || !cid || !Number.isFinite(Date.parse(createdAt))) {
+        return;
+      }
+      publishedSections.push({ segmentIndex: index + 1, uri, cid, createdAt, editedAt: String(post?.editedAt || "").trim() });
+    });
+    if (publishedSections.length === result.posts.length) {
+      entry.publishedSections = publishedSections;
+    }
   }
   return entry;
 }
@@ -256,12 +269,60 @@ export function normalizeComposerPostingHistory(entries, maxEntries) {
         return "";
       });
     }
+    if (Array.isArray(entry.publishedSections) && entry.publishedSections.length) {
+      const publishedSections = [];
+      entry.publishedSections.forEach((section, index) => {
+        const uri = String(section?.uri || "").trim();
+        const cid = String(section?.cid || "").trim();
+        const createdAt = String(section?.createdAt || "").trim();
+        const segmentIndex = Number(section?.segmentIndex);
+        if (!uri.startsWith("at://") || !cid || !Number.isFinite(Date.parse(createdAt)) || segmentIndex !== index + 1) {
+          return;
+        }
+        publishedSections.push({ segmentIndex, uri, cid, createdAt, editedAt: String(section?.editedAt || "").trim() });
+      });
+      if (publishedSections.length === entry.publishedSections.length) {
+        normalized.publishedSections = publishedSections;
+      }
+    }
     result.push(normalized);
   }
 
   return result
     .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
     .slice(0, maxEntries);
+}
+
+/** Replaces one saved section CID and marks its successful edit time.
+ * @param {Array<object>} entries - Normalized Composer history entries.
+ * @param {string} uri - Stable AT URI of the edited post.
+ * @param {object} result - Updated post CID and edit timestamp.
+ * @returns {Array<object>} History entries with the matching section updated.
+ */
+export function updateComposerHistoryPublishedSection(entries, uri, result = {}) {
+  const targetUri = String(uri || "").trim();
+  const nextCid = String(result.cid || "").trim();
+  const editedAt = String(result.editedAt || "").trim();
+  if (!targetUri || !nextCid || !editedAt) {
+    return Array.isArray(entries) ? entries : [];
+  }
+  return (Array.isArray(entries) ? entries : []).map((entry) => {
+    if (!Array.isArray(entry?.publishedSections)) {
+      return entry;
+    }
+    let matched = false;
+    const publishedSections = entry.publishedSections.map((section) => {
+      if (section.uri !== targetUri) {
+        return section;
+      }
+      matched = true;
+      return { ...section, cid: nextCid, editedAt };
+    });
+    if (!matched) {
+      return entry;
+    }
+    return { ...entry, publishedSections };
+  });
 }
 
 /**

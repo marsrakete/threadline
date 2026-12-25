@@ -1337,6 +1337,10 @@ export function createThreadExplorerCardPresentationController(dependencies = {}
     }
     button.hidden = false;
     button.dataset.uri = editModel.uri;
+    const label = button.querySelector("[data-i18n='threadExplorerEditHistoryButton']");
+    if (label) {
+      label.textContent = translate("threadExplorerEditHistoryButton");
+    }
     applyTranslatedTitle(button, "threadExplorerEditDetailsButton");
     button.addEventListener("click", handleEditButtonClick);
     return true;

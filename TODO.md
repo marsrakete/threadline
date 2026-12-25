@@ -267,6 +267,17 @@ Die Vorlagen in [docs/PR-PLAN.md](docs/PR-PLAN.md) dokumentieren den frueheren P
 - [ ] Optional sichtbare Archiv-Schalter pruefen: Avatare mitsichern, Link-Card-Bilder mitsichern, Medien nur referenzieren statt einbetten.
 - [ ] Archiv-Statistik am Ende ausbauen: Posts, Threads, Bilder, Karten, Replies und Zeitraum.
 - [ ] Optional Archiv-Statistik nach Jahr oder Monat gruppieren.
+- [ ] Native Bluesky-Postbearbeitungen in Archivdaten modellieren. Die aktuelle Fassung unter stabiler AT-URI mit aktueller CID und vollständigem Record ersetzen, auch wenn Text, Facets, Sprachen, Embed oder Metadaten in der neuen Fassung leer sind. Historische Fassungen separat mit URI, CID und Record führen, sofern die öffentliche Versions-API sie konsistent liefert. Fehlende oder widersprüchliche Historie als unbekannt behandeln und die erste beobachtete Fassung nachträglich nicht als Original ausgeben.
+- [ ] Antwort-Root- und Parent-Referenzen im Archiv mit ihrer tatsächlich gespeicherten URI/CID erhalten. Bei einer Abweichung zur aktuellen CID die ältere Referenz kenntlich machen, ohne sie beim Import still zu aktualisieren. Auswirkungen auf Threadansicht und Interaktionsbezüge mit aktuellen Bluesky-Daten prüfen.
+
+### Bluesky-Postbearbeitung – Live-Threadline
+
+- [x] Öffentliche Versionshistorie getrennt von Mu-Metadaten abrufen und URI, aktuelle CID sowie Fassungs-CIDs prüfen. Bei unvollständiger oder inkonsistenter Historie keine frühere Fassung erraten.
+- [x] `editedAt` im Thread-Explorer-Modell erhalten; bearbeitete Posts mit einem Versionsknopf versehen. Der Klick lädt die verfügbaren Fassungen und zeigt den vorhandenen Textvergleich: ursprünglicher Text neben aktuellem Text mit markierten Änderungen.
+- [x] Bei Antworten eine Abweichung zwischen gespeicherter Parent-/Root-CID und der aktuellen CID eines bearbeiteten Posts sichtbar machen. Die tatsächliche Referenz bleibt unverändert.
+- [x] Interaktionslisten nur auf ausdrücklichen Klick laden und an URI/CID der angezeigten aktuellen Post-Fassung binden. Keine automatische oder historische Interaktionsbeobachtung ergänzen.
+- [ ] Optional später ein manuell gestartetes Analysewerkzeug planen, das Textfassungen per Diff und Interaktionen gezielt gegenüberstellt. Es soll keine Hintergrundbeobachtung geben; Umfang und Umgang mit dem einmaligen Edit innerhalb von fünf Minuten erst bei konkreter Planung festlegen.
+- [ ] Automatisierte und manuelle Abnahme der neuen Verlaufs- und Referenzhinweise durchführen. Tests sind auf Wunsch des Nutzers für einen späteren Schritt zurückgestellt.
 
 ### DM-Archiv
 
@@ -276,6 +287,15 @@ Die Vorlagen in [docs/PR-PLAN.md](docs/PR-PLAN.md) dokumentieren den frueheren P
 - [ ] Optional sichtbarer Hinweis: DM-Daten bleiben lokal und sollten besonders vertraulich behandelt werden.
 
 ### Composer
+
+#### Nachträgliches Bearbeiten veröffentlichter Threads
+
+- [x] **Phase A – Veröffentlichungsdaten und UX:** Bei vollständigem Erfolg URI, CID und Veröffentlichungszeit jedes Abschnitts geordnet der Composer-Historie zuordnen. Das Ergebnisfenster zeigt die Abschnitte mit Text, Zeit und Direktlink. Die veröffentlichten Abschnittsgrenzen bleiben dabei erhalten.
+- [ ] Phase A abnehmen: mehrteiligen Thread veröffentlichen und Reihenfolge, URI/CID-Zuordnung, Abschnittszeit, Anzeige im Ergebnisfenster sowie Rundlauf durch Frontend-/Worker-Normalisierung und lokale Historienpersistenz prüfen. Die Tests sind auf Wunsch des Nutzers zurückgestellt.
+- [x] **Phase B – gezieltes Bearbeiten eines Abschnitts:** Nur den ausdrücklich gewählten Post aktualisieren. Text einschließlich Link-Facets, Hashtags und Erwähnungen sowie ALT-Texte vorhandener Bilder korrigierbar machen. Facets aus dem bearbeiteten Text neu aufbauen, bestehende Post-Referenzen und Medien erhalten und keine anderen Thread-Abschnitte neu veröffentlichen. Die aktuelle Fassung nach erfolgreicher Antwort samt neuer CID übernehmen.
+- [x] **Phase C – Zeit- und Edit-Gate:** Eigenes Fünf-Minuten-Fenster und genau ein Edit pro Abschnitt. Restzeit im Ergebnisfenster anzeigen und abgelaufene oder erfolgreich bearbeitete Abschnitte sperren. Vor dem Schreiben aktuelle CID prüfen und `swapRecord` verwenden, damit konkurrierende oder unklare Updates keine zweite Fassung überschreiben.
+- [x] **Phase D – OAuth-Zugriff vorbereiten:** Update-Zugriff ausschließlich für `app.bsky.feed.post` in OAuth-Metadaten aufnehmen. Vorhandene OAuth-Freigaben werden nicht erweitert; ein 403 beim Update erklärt die erforderliche erneute Verbindung. App-Passwort-Verbindung nutzt den bestehenden Schreibpfad.
+- [ ] Phasen A–D abnehmen: Zeitfenstergrenzen, einmaligen Edit, OAuth-Neuverbindung, App-Passwort, Facets, ALT-Texte, feste Segmentierung, Teilveröffentlichungen und unklare Update-Ergebnisse prüfen. Tests sind auf Wunsch des Nutzers zurückgestellt.
 
 - [ ] **Intelligente Postaufteilung (optional):** Einstellung im Composer anbieten: `Maximale Ausnutzung` (bisheriges Verhalten), `Satzenden bevorzugen` oder `Absatzenden bevorzugen`. Bei automatischer Aufteilung geeignete Satz-/Absatzgrenzen nahe der Postobergrenze suchen; nicht unnötig früh trennen, bei Bedarf auf Wortgrenzen zurückfallen. Explizites `%%` hat immer Vorrang. Bestehende Grenzen von 300 Graphemen und 3000 UTF-8-Bytes sowie Reservierungen für Zähler, Fortsetzungsmarker und Hashtags berücksichtigen. Sprachabhängige Satzsegmentierung (z. B. `Intl.Segmenter`) und Abkürzungen prüfen. Bisherigen Modus als Standard beibehalten, damit bestehende Entwürfe unverändert aufgeteilt werden. Vorschau, Persistenz der Option und Tests für Unicode, lange Sätze, Satzzeichen, Absätze und manuelle Marker ergänzen. Siehe `js/composer/composer-splitter.js`.
 
@@ -314,6 +334,8 @@ Die Vorlagen in [docs/PR-PLAN.md](docs/PR-PLAN.md) dokumentieren den frueheren P
 
 ### Archiv-Exports
 
+- [ ] Native Post-Versionen in Archivexporten abbilden. HTML-, PDF- und JSON-Ausgaben sollen aktuelle Fassung, CID, Bearbeitungszeit und verfügbare Historie unterscheiden. Historische Texte in HTML/PDF als Fassungen kennzeichnen und nur exportieren, wenn sie über URI/CID eindeutig zugeordnet sind.
+- [ ] Exportregressionen für bearbeitete Posts ergänzen: geänderter Text, entfernte Facets/Links/Embeds, ALT-Text-Änderung, fehlende Historie und Thread-Antwort mit veralteter Parent-CID. Bestehende Archive ohne Versionsdaten müssen unverändert importierbar bleiben.
 - [ ] CSV- oder Tabellenexport fuer Archiv-Metadaten pruefen.
 - [ ] Eigenen Medien-Index im HTML-Archiv pruefen.
 - [ ] Optional Kapitel- oder Jahresnavigation im HTML-Archiv ergaenzen.

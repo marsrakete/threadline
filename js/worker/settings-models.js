@@ -178,6 +178,22 @@ globalThis.createThreadlineSettingsModels = function createThreadlineSettingsMod
           return "";
         });
       }
+      if (Array.isArray(entry.publishedSections) && entry.publishedSections.length) {
+        const publishedSections = [];
+        entry.publishedSections.forEach((section, index) => {
+          const uri = stringField(section, "uri", true);
+          const cid = stringField(section, "cid", true);
+          const createdAt = stringField(section, "createdAt", true);
+          const segmentIndex = Number(section?.segmentIndex);
+          if (!uri.startsWith("at://") || !cid || !Number.isFinite(Date.parse(createdAt)) || segmentIndex !== index + 1) {
+            return;
+          }
+          publishedSections.push({ segmentIndex, uri, cid, createdAt, editedAt: stringField(section, "editedAt", true) });
+        });
+        if (publishedSections.length === entry.publishedSections.length) {
+          normalized.publishedSections = publishedSections;
+        }
+      }
       result.push(normalized);
     }
 

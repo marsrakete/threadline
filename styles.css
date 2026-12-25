@@ -6897,6 +6897,69 @@ body.ui-density-compact #history-dialog .history-link {
   color: var(--text);
 }
 
+.publish-result-sections {
+  display: grid;
+  gap: 10px;
+  max-height: min(42vh, 360px);
+  margin: 14px 0 0;
+  padding: 0 6px 0 24px;
+  overflow: auto;
+}
+
+.publish-result-section {
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.publish-result-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.publish-result-section-heading time {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.publish-result-section p {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.publish-result-section-edit-window {
+  margin: 6px 0;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.published-post-edit-sheet {
+  width: min(94vw, 680px);
+}
+
+.published-post-edit-alt-list,
+.published-post-edit-link-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.published-post-edit-alt-item,
+.published-post-edit-link-item {
+  display: grid;
+  gap: 6px;
+}
+
+.published-post-edit-alt-item textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
 /* Keep the publish confirmation as a small, task-focused dialog in compact mode. */
 body.ui-density-compact #publish-result-dialog .settings-sheet {
   gap: 4px;

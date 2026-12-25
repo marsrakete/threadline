@@ -2478,6 +2478,7 @@ test("Thread Explorer card interaction controller keeps header and footer action
     const actionCalls = [];
     const actions = document.createElement("div");
     const editButton = document.createElement("button");
+    editButton.innerHTML = '<span data-i18n="threadExplorerEditHistoryButton"></span>';
     editButton.className = "thread-explorer-edit-button";
     editButton.hidden = true;
     actions.append(editButton);
@@ -2555,10 +2556,12 @@ test("Thread Explorer card presentation controller renders metrics, links, and e
   await openApp(page);
   const result = await page.evaluate(async () => {
     const explorer = await import("/js/tools/thread-explorer.js");
+    const shared = await import("/js/shared/shared-post-rendering.js");
     const calls = [];
     const post = {
       uri: "at://did:plc:alice/app.bsky.feed.post/one",
       cid: "bafytest",
+      editedAt: "2026-12-19T10:00:00Z",
     };
     const controller = explorer.createThreadExplorerCardPresentationController({
       translate(key, values = {}) {
@@ -2574,8 +2577,8 @@ test("Thread Explorer card presentation controller renders metrics, links, and e
       buildViewLinkModel() {
         return { url: "https://bsky.app/profile/alice.test/post/one", text: "↗" };
       },
-      buildEditButtonModel() {
-        return { isVisible: true, uri: post.uri };
+      buildEditButtonModel(nextPost) {
+        return shared.buildPostEditButtonModel(nextPost);
       },
       applyTranslatedTitle(element, key) {
         element.dataset.titleKey = key;
@@ -2593,6 +2596,7 @@ test("Thread Explorer card presentation controller renders metrics, links, and e
     const counts = document.createElement("div");
     const link = document.createElement("a");
     const editButton = document.createElement("button");
+    editButton.innerHTML = '<span data-i18n="threadExplorerEditHistoryButton"></span>';
 
     controller.renderCounts(post, counts);
     controller.renderViewLink(post, link);
@@ -2622,6 +2626,7 @@ test("Thread Explorer card presentation controller renders metrics, links, and e
       linkText: link.textContent,
       linkTitleKey: link.dataset.titleKey,
       editVisible,
+      editLabel: editButton.textContent,
       editUri: editButton.dataset.uri,
       editTitleKey: editButton.dataset.titleKey,
       hiddenLink: noLink.hidden,
@@ -2638,6 +2643,7 @@ test("Thread Explorer card presentation controller renders metrics, links, and e
   expect(result.linkText).toBe("↗");
   expect(result.linkTitleKey).toBe("threadExplorerViewInBskyButton");
   expect(result.editVisible).toBe(true);
+  expect(result.editLabel).toBe("threadExplorerEditHistoryButton:undefined");
   expect(result.editUri).toBe("at://did:plc:alice/app.bsky.feed.post/one");
   expect(result.editTitleKey).toBe("threadExplorerEditDetailsButton");
   expect(result.hiddenLink).toBe(true);

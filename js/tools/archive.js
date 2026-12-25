@@ -198,12 +198,36 @@ export function createPostEditCheckController(elements, adapters) {
 
   /** Shows detected edit metadata. @param {object} result - Read-only worker result. @returns {void} Updated dialog. */
   function renderPostEditCheckResult(result) {
-    postEditCheckStatus.textContent = t("postEditCheckDetected");
+    let statusKey = "postEditCheckDetected";
+    if (result.source === "bluesky") {
+      if (result.historyAvailable && result.versions?.length > 1) {
+        statusKey = "postEditCheckBlueskyDetected";
+      } else {
+        statusKey = "postEditCheckBlueskyHistoryUnavailable";
+      }
+    }
+    postEditCheckStatus.textContent = t(statusKey);
     postEditCheckStatus.classList.add("is-edited");
     postEditCheckCreated.textContent = formatHistoryTimestamp(result.createdAt);
     postEditCheckUpdated.textContent = formatHistoryTimestamp(result.updatedAt);
     postEditCheckOriginal.textContent = result.originalText;
     renderPostEditCurrentText(result.originalText, result.text);
+    if (result.source === "bluesky" && Array.isArray(result.versions)) {
+      const history = document.createElement("ol");
+      history.className = "post-edit-version-history";
+      for (const version of result.versions) {
+        const item = document.createElement("li");
+        const heading = document.createElement("strong");
+        heading.textContent = version.isCurrent ? t("postEditCheckCurrentVersion") : t("postEditCheckPreviousVersion");
+        const date = document.createElement("time");
+        date.textContent = formatHistoryTimestamp(version.editedAt || version.createdAt);
+        const text = document.createElement("p");
+        text.textContent = version.text;
+        item.append(heading, date, text);
+        history.appendChild(item);
+      }
+      postEditCheckResult.appendChild(history);
+    }
     postEditCheckResult.hidden = false;
   }
 
@@ -216,6 +240,7 @@ export function createPostEditCheckController(elements, adapters) {
     postEditCheckUpdated.textContent = "";
     postEditCheckOriginal.textContent = "";
     postEditCheckCurrent.replaceChildren();
+    postEditCheckResult.querySelectorAll(".post-edit-version-history").forEach((history) => history.remove());
   }
 
   /** Opens the dialog with the current source URL. @returns {void} Focused input. */
@@ -249,6 +274,11 @@ export function createPostEditCheckController(elements, adapters) {
     postEditCheckStatus.textContent = t("postEditCheckLoading");
     const result = await sendToServiceWorker("CHECK_POST_EDIT", { url }, { timeoutMs: 120000 });
 
+    if (result?.blueskyHistoryAvailable && !result.isEdited) {
+      postEditCheckStatus.textContent = t("postEditCheckBlueskyNoEdit");
+      postEditCheckStatus.classList.add("is-unedited");
+      return;
+    }
     if (!result?.isEdited) {
       postEditCheckStatus.textContent = t("postEditCheckNotDetected");
       postEditCheckStatus.classList.add("is-unedited");

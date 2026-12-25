@@ -868,7 +868,7 @@
                   <div class="thread-explorer-post-actions" hidden>
                     <button type="button" class="thread-explorer-edit-button" data-i18n-title="threadExplorerEditDetailsButton" title="Bearbeitungsdetails anzeigen" hidden>
                       <span aria-hidden="true">✎</span>
-                      <span data-i18n="threadExplorerEditedBadge">Wurde bearbeitet</span>
+                      <span data-i18n="threadExplorerEditHistoryButton">Versionen anzeigen</span>
                     </button>
                   </div>
                   <p class="thread-explorer-post-counts"></p>
@@ -1105,7 +1105,7 @@
               <div class="thread-explorer-post-actions" hidden>
                 <button type="button" class="thread-explorer-edit-button" data-i18n-title="threadExplorerEditDetailsButton" title="Bearbeitungsdetails anzeigen" hidden>
                   <span aria-hidden="true">✎</span>
-                  <span data-i18n="threadExplorerEditedBadge">Wurde bearbeitet</span>
+                  <span data-i18n="threadExplorerEditHistoryButton">Versionen anzeigen</span>
                 </button>
               </div>
               <p class="search-result-text"></p>
@@ -1766,8 +1766,56 @@
           <button type="button" id="publish-result-thread-explorer-button" class="ghost-button history-link" data-i18n="openPostInThreadExplorerButton">Im Thread-Explorer öffnen</button>
           <a id="publish-result-link" class="ghost-button link-button history-link" href="#" target="_blank" rel="noreferrer noopener" data-i18n="openPostLink">Post auf Bluesky öffnen</a>
         </div>
+        <ol id="publish-result-sections" class="publish-result-sections" hidden></ol>
       </form>
     </dialog>
+
+    <template id="publish-result-section-template">
+      <li class="publish-result-section">
+        <div class="publish-result-section-heading">
+          <strong data-publish-result-section-title></strong>
+          <time data-publish-result-section-time></time>
+        </div>
+        <p data-publish-result-section-text></p>
+        <p class="publish-result-section-edit-window" data-publish-result-section-edit-window></p>
+        <a class="ghost-button link-button history-link" data-publish-result-section-link href="#" target="_blank" rel="noreferrer noopener" data-i18n="openPostLink">Post auf Bluesky öffnen</a>
+        <button type="button" class="ghost-button" data-publish-result-section-edit data-i18n="composerEditSectionButton">Abschnitt bearbeiten</button>
+      </li>
+    </template>
+
+    <dialog id="published-post-edit-dialog" class="settings-dialog">
+      <form method="dialog" class="settings-sheet published-post-edit-sheet">
+        <div class="section-heading settings-heading">
+          <div>
+            <p class="eyebrow" data-i18n="composerEditSectionEyebrow">Veröffentlichter Abschnitt</p>
+            <h2 data-i18n="composerEditSectionTitle">Abschnitt bearbeiten</h2>
+          </div>
+          <button type="submit" class="ghost-button close-button" data-i18n="closeButton">Schließen</button>
+        </div>
+        <p id="published-post-edit-status" class="settings-note" aria-live="polite"></p>
+        <label for="published-post-edit-text">
+          <span data-i18n="composerEditSectionTextLabel">Text, Links, Hashtags und Erwähnungen</span>
+          <textarea id="published-post-edit-text" rows="7" maxlength="3000"></textarea>
+        </label>
+        <div id="published-post-edit-link-list" class="published-post-edit-link-list" hidden></div>
+        <div id="published-post-edit-alt-list" class="published-post-edit-alt-list"></div>
+        <div class="settings-actions">
+          <button type="button" id="published-post-edit-save" data-i18n="composerEditSectionSave">Änderung veröffentlichen</button>
+        </div>
+      </form>
+    </dialog>
+    <template id="published-post-edit-alt-template">
+      <label class="published-post-edit-alt-item">
+        <span data-published-post-edit-alt-label></span>
+        <textarea rows="3" maxlength="2000" data-published-post-edit-alt></textarea>
+      </label>
+    </template>
+    <template id="published-post-edit-link-template">
+      <label class="published-post-edit-link-item">
+        <span data-published-post-edit-link-label></span>
+        <input type="url" inputmode="url" data-published-post-edit-link-url>
+      </label>
+    </template>
 
     <dialog id="progress-dialog" class="settings-dialog">
       <form method="dialog" class="settings-sheet">

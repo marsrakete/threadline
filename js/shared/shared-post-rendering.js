@@ -129,7 +129,7 @@ function buildPostMetaText(post = {}, options = {}) {
   const createdAt = String(post?.createdAt || post?.indexedAt || "").trim();
   let metaText = formatDate(createdAt);
 
-  if (includeEditedBadge && post?.editInfo?.isEdited === true) {
+  if (includeEditedBadge && (post?.editInfo?.isEdited === true || isValidEditedAt(post?.editedAt))) {
     const editedLabel = String(translate("threadExplorerEditedBadge") || "").trim();
     if (metaText && editedLabel) {
       metaText = `${metaText} - ${editedLabel}`.trim();
@@ -139,6 +139,14 @@ function buildPostMetaText(post = {}, options = {}) {
   }
 
   return metaText;
+}
+
+/** Checks whether an AppView edit timestamp is valid.
+ * @param {unknown} value - Candidate ISO timestamp from a post view.
+ * @returns {boolean} True for a parseable timestamp.
+ */
+function isValidEditedAt(value) {
+  return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
 
 /**
@@ -582,7 +590,10 @@ function buildPostViewLinkModel(post = {}, options = {}) {
  */
 function buildPostEditButtonModel(post = {}) {
   const uri = String(post?.uri || "").trim();
-  const isVisible = post?.editInfo?.isEdited === true && Boolean(uri);
+  const hasMuEdit = post?.editInfo?.isEdited === true;
+  const editedAt = String(post?.editedAt || "").trim();
+  const hasBlueskyEdit = Boolean(editedAt && Number.isFinite(Date.parse(editedAt)));
+  const isVisible = Boolean(uri && (hasMuEdit || hasBlueskyEdit));
 
   return {
     isVisible,

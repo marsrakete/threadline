@@ -340,7 +340,7 @@ import {
   createComposerLengthPresentationController,
   createComposerRenderScheduler
 } from "./js/composer/composer-segment-rendering.js";
-import { createComposerInlineLinkController, projectComposerInlineLinks } from "./js/composer/composer-inline-links.js";
+import { createComposerInlineLinkController, projectComposerInlineLinks, rebaseComposerInlineLinks } from "./js/composer/composer-inline-links.js";
 import {
   createApplicationStorage,
   createWorkerRequestClient,
@@ -773,7 +773,8 @@ import {
   recordComposerHistoryEntry,
   getComposerHistoryPreviewText,
   mergeComposerPostingHistory,
-  normalizeComposerPostingHistory
+  normalizeComposerPostingHistory,
+  updateComposerHistoryPublishedSection
 } from "./js/composer/composer-history.js";
 import {
   createComposerPostSettingsController,
@@ -1008,6 +1009,16 @@ const publishResultText = document.querySelector("#publish-result-text");
 const publishResultRateLimitNote = document.querySelector("#publish-result-rate-limit-note");
 const publishResultThreadExplorerButton = document.querySelector("#publish-result-thread-explorer-button");
 const publishResultLink = document.querySelector("#publish-result-link");
+const publishResultSections = document.querySelector("#publish-result-sections");
+const publishResultSectionTemplate = document.querySelector("#publish-result-section-template");
+const publishedPostEditDialog = document.querySelector("#published-post-edit-dialog");
+const publishedPostEditStatus = document.querySelector("#published-post-edit-status");
+const publishedPostEditText = document.querySelector("#published-post-edit-text");
+const publishedPostEditLinkList = document.querySelector("#published-post-edit-link-list");
+const publishedPostEditLinkTemplate = document.querySelector("#published-post-edit-link-template");
+const publishedPostEditAltList = document.querySelector("#published-post-edit-alt-list");
+const publishedPostEditAltTemplate = document.querySelector("#published-post-edit-alt-template");
+const publishedPostEditSaveButton = document.querySelector("#published-post-edit-save");
 const progressTitle = document.querySelector("#progress-title");
 const progressMessage = document.querySelector("#progress-message");
 const errorTitle = document.querySelector("#error-title");
@@ -1493,6 +1504,8 @@ let archiveSavedSearchId = "";
 
 
 let postingHistory = [];
+let activePublishedSectionEdit = null;
+let publishedSectionEditWindowTimer = 0;
 let currentComposedText = "";
 let selectedPostLanguages = [];
 let searchSelectedLanguages = [];
@@ -4400,13 +4413,48 @@ function getThreadExplorerExternalCardDisplayModel(externalCard = null) {
 }
 
 /**
+ * Returns a warning when a live reply points to an older version of an edited parent or root post.
+ * @param {object} post - Normalized Thread Explorer post with stored reply references.
+ * @returns {string} Translated warning text, or an empty string when the reference is current or unknown.
+ */
+function getThreadExplorerPostReferenceWarning(post) {
+  if (!threadExplorerTree || !post?.reply) {
+    return "";
+  }
+
+  const references = [post.reply.parent, post.reply.root];
+  for (const reference of references) {
+    const referenceUri = String(reference?.uri || "").trim();
+    const referenceCid = String(reference?.cid || "").trim();
+    if (!referenceUri || !referenceCid) {
+      continue;
+    }
+
+    const referencedNode = findThreadExplorerTreeNode(threadExplorerTree, referenceUri);
+    const currentPost = referencedNode?.post || null;
+    if (!currentPost) {
+      continue;
+    }
+
+    const currentCid = String(currentPost.cid || "").trim();
+    const editedAt = String(currentPost.editedAt || "").trim();
+    if (!currentCid || currentCid === referenceCid || !Number.isFinite(Date.parse(editedAt))) {
+      continue;
+    }
+    return t("threadExplorerReplyTargetsEarlierVersion");
+  }
+
+  return "";
+}
+
+/**
  * Returns the prepared display model for one visible Thread Explorer post card.
  * @param {object} post - Normalized Thread Explorer post.
  * @param {string[]} interactiveMetricTypes - Metric types that should open follow-up UI.
  * @returns {{uri: string, isDeletedThreadAnchor: boolean, authorLabel: string, handleLabel: string, metaText: string, text: string, externalCardDisplay: object|null, metricEntries: Array<object>}|null} Prepared post card display model.
  */
 function getThreadExplorerPostCardDisplayModel(post, interactiveMetricTypes = []) {
-  return buildPostCardDisplayModel(post, {
+  const display = buildPostCardDisplayModel(post, {
     fallbackAuthorLabel: t("threadExplorerUnknownAuthor"),
     noTextFallback: t("threadExplorerNoText"),
     deletedTitle: t("threadExplorerDeletedThreadTitle"),
@@ -4415,6 +4463,8 @@ function getThreadExplorerPostCardDisplayModel(post, interactiveMetricTypes = []
     buildMetaText(nextPost) {
       return buildPostMetaText(nextPost, {
         formatDate: formatThreadExplorerDate,
+        translate: t,
+        includeEditedBadge: true,
       });
     },
     buildDisplayText: getThreadExplorerPostDisplayText,
@@ -4422,6 +4472,18 @@ function getThreadExplorerPostCardDisplayModel(post, interactiveMetricTypes = []
     buildMetricEntries: getLocalizedPostMetricEntries,
     interactiveMetricTypes,
   });
+  const warning = getThreadExplorerPostReferenceWarning(post);
+  if (!display || !warning) {
+    return display;
+  }
+
+  let metaText = String(display.metaText || "").trim();
+  if (metaText) {
+    metaText = `${metaText} · ${warning}`;
+  } else {
+    metaText = warning;
+  }
+  return { ...display, metaText };
 }
 
 /**
@@ -4465,25 +4527,43 @@ function getThreadExplorerPostDisplayText(post) {
 
 /**
  * Opens the existing post edit dialog for a Thread Explorer post.
- * @param {object} post - Normalized Thread Explorer post with editInfo.
- * @returns {void}
+ * @param {object} post - Normalized Thread Explorer post with Mu or Bluesky edit metadata.
+ * @returns {Promise<void>} Resolves after any public version history has been loaded.
  */
-function openThreadExplorerPostEditDialog(post) {
+async function openThreadExplorerPostEditDialog(post) {
   const editInfo = post?.editInfo || null;
-  if (!editInfo?.isEdited) {
+  const editedAt = String(post?.editedAt || "").trim();
+  const hasBlueskyEdit = Boolean(editedAt && Number.isFinite(Date.parse(editedAt)));
+  if (!editInfo?.isEdited && !hasBlueskyEdit) {
     return;
   }
 
   resetPostEditCheckResult();
   postEditCheckUrlInput.value = buildThreadExplorerPostWebUrl(post);
-  renderPostEditCheckResult({
-    isEdited: true,
-    createdAt: editInfo.createdAt || post.createdAt || "",
-    updatedAt: editInfo.updatedAt || "",
-    originalText: editInfo.originalText || "",
-    text: editInfo.text || post.text || "",
-  });
   postEditCheckDialog.showModal();
+  if (editInfo?.isEdited) {
+    renderPostEditCheckResult({
+      isEdited: true,
+      createdAt: editInfo.createdAt || post.createdAt || "",
+      updatedAt: editInfo.updatedAt || "",
+      originalText: editInfo.originalText || "",
+      text: editInfo.text || post.text || "",
+      source: "mu",
+    });
+    return;
+  }
+
+  try {
+    setBusy(postEditCheckSubmitButton, true, t("postEditCheckBusy"), t("postEditCheckButton"));
+    await checkPostEditMetadata();
+  } catch (error) {
+    console.error(error);
+    postEditCheckResult.hidden = true;
+    postEditCheckStatus.textContent = error.message || t("postEditCheckLoadFailed");
+    postEditCheckStatus.className = "post-edit-check-status settings-note is-error";
+  } finally {
+    setBusy(postEditCheckSubmitButton, false, t("postEditCheckBusy"), t("postEditCheckButton"));
+  }
 }
 
 /**
@@ -4491,18 +4571,18 @@ function openThreadExplorerPostEditDialog(post) {
  * @param {Event} event - Click event from a Thread Explorer edit button.
  * @returns {void}
  */
-function handleThreadExplorerEditButtonClick(event) {
+async function handleThreadExplorerEditButtonClick(event) {
   event.preventDefault();
   event.stopPropagation();
   const uri = String(event.currentTarget?.dataset?.uri || "").trim();
   const node = findThreadExplorerTreeNode(threadExplorerTree, uri);
   if (node?.post) {
-    openThreadExplorerPostEditDialog(node.post);
+    await openThreadExplorerPostEditDialog(node.post);
     return;
   }
 
   const searchResult = findSearchResultByUri(uri);
-  openThreadExplorerPostEditDialog(searchResult?.post || null);
+  await openThreadExplorerPostEditDialog(searchResult?.post || null);
 }
 
 /**
@@ -9072,18 +9152,229 @@ async function handlePublishResultThreadExplorerClick() {
 /**
  * Presents the publication result using the shared Composer result renderer.
  * @param {object} result - Worker publication result.
+ * @param {Array<object>} segments - Prepared sections in publication order.
  * @returns {void}
  */
-function showPublishResult(result) {
+function showPublishResult(result, segments = []) {
   const model = buildComposerPublishResultModel(result, {
     account: authAccount, webApp: authAccountWebApp, translate: t,
     getTargetName: getPostTargetName, buildPostUrl: buildBlueskyPostUrl,
     formatRateLimit: buildPublishRateLimitMessage,
-  });
+  }, segments);
   renderComposerPublishResult(model, {
     dialog: publishResultDialog, text: publishResultText, rateLimitNote: publishResultRateLimitNote,
     link: publishResultLink, explorerButton: publishResultThreadExplorerButton,
+    sections: publishResultSections, sectionTemplate: publishResultSectionTemplate,
+  }, { formatTimestamp: formatHistoryTimestamp, translate: t });
+  startPublishedSectionEditWindowUpdates();
+}
+
+/** Updates each newly published section's remaining edit time and edit-button availability.
+ * @returns {void} Refreshes the visible section window labels.
+ */
+function updatePublishedSectionEditWindows() {
+  const buttons = publishResultSections.querySelectorAll("[data-publish-result-section-edit]");
+  for (const button of buttons) {
+    const editedAt = String(button.dataset.editedAt || "").trim();
+    const loading = button.dataset.loading === "true";
+    const createdAt = Date.parse(String(button.dataset.createdAt || ""));
+    const status = button.closest(".publish-result-section")?.querySelector("[data-publish-result-section-edit-window]");
+    if (!status || loading) {
+      continue;
+    }
+    if (editedAt) {
+      button.disabled = true;
+      button.textContent = t("composerEditSectionAlreadyUsed");
+      status.textContent = t("composerEditSectionAlreadyUsed");
+      continue;
+    }
+    const remainingSeconds = Math.ceil((createdAt + 5 * 60 * 1000 - Date.now()) / 1000);
+    if (!Number.isFinite(createdAt) || remainingSeconds <= 0) {
+      button.disabled = true;
+      button.textContent = t("composerEditWindowExpired");
+      status.textContent = t("composerEditWindowExpired");
+      continue;
+    }
+    const minutes = Math.floor(remainingSeconds / 60);
+    const seconds = String(remainingSeconds % 60).padStart(2, "0");
+    button.disabled = false;
+    status.textContent = t("composerEditWindowRemaining", { minutes: String(minutes), seconds });
+  }
+}
+
+/** Starts the one-second countdown for visible newly published section edit windows.
+ * @returns {void} Schedules countdown updates until the publication dialog closes.
+ */
+function startPublishedSectionEditWindowUpdates() {
+  if (publishedSectionEditWindowTimer) {
+    window.clearInterval(publishedSectionEditWindowTimer);
+  }
+  updatePublishedSectionEditWindows();
+  publishedSectionEditWindowTimer = window.setInterval(updatePublishedSectionEditWindows, 1000);
+}
+
+/** Stops publication section countdown updates when the success dialog closes.
+ * @returns {void} Clears the active interval.
+ */
+function stopPublishedSectionEditWindowUpdates() {
+  if (publishedSectionEditWindowTimer) {
+    window.clearInterval(publishedSectionEditWindowTimer);
+    publishedSectionEditWindowTimer = 0;
+  }
+}
+
+/** Loads one published section into the direct-edit dialog after the worker confirms eligibility.
+ * @param {Event} event - Click event from a published section edit button.
+ * @returns {Promise<void>} Resolves after the edit form opens or reports the reason it cannot open.
+ */
+async function handlePublishedSectionEditClick(event) {
+  const button = event.target?.closest?.("[data-publish-result-section-edit]");
+  const uri = String(button?.dataset?.uri || "").trim();
+  const cid = String(button?.dataset?.cid || "").trim();
+  if (!button || button.disabled || !uri || !cid) {
+    return;
+  }
+  button.disabled = true;
+  button.dataset.loading = "true";
+  try {
+    publishedPostEditStatus.textContent = t("composerEditSectionLoading");
+    const snapshot = await sendToServiceWorker("LOAD_PUBLISHED_POST_FOR_EDIT", {
+      uri,
+      cid,
+      editedAt: String(button.dataset.editedAt || "").trim(),
+    }, { timeoutMs: 120000 });
+    activePublishedSectionEdit = {
+      button,
+      uri,
+      cid,
+      text: String(snapshot?.text || ""),
+      inlineLinks: Array.isArray(snapshot?.inlineLinks) ? snapshot.inlineLinks : [],
+      editedAt: String(button.dataset.editedAt || "").trim(),
+    };
+    publishedPostEditText.value = String(snapshot?.text || "");
+    renderPublishedPostEditLinks();
+    publishedPostEditAltList.replaceChildren();
+    const altTexts = Array.isArray(snapshot?.imageAltTexts) ? snapshot.imageAltTexts : [];
+    publishedPostEditAltList.hidden = altTexts.length === 0;
+    altTexts.forEach((altText, index) => {
+      const fragment = publishedPostEditAltTemplate.content.cloneNode(true);
+      const label = fragment.querySelector("[data-published-post-edit-alt-label]");
+      const input = fragment.querySelector("[data-published-post-edit-alt]");
+      if (!label || !input) {
+        return;
+      }
+      label.textContent = t("composerEditAltLabel", { index: String(index + 1) });
+      input.value = String(altText || "");
+      publishedPostEditAltList.appendChild(fragment);
+    });
+    publishedPostEditStatus.textContent = "";
+    publishedPostEditSaveButton.disabled = false;
+    delete button.dataset.loading;
+    button.disabled = false;
+    publishedPostEditDialog.showModal();
+  } catch (error) {
+    delete button.dataset.loading;
+    button.disabled = false;
+    publishedPostEditStatus.textContent = error.message || t("errorTitle");
+    showErrorDialog(error.message || t("errorTitle"));
+  }
+}
+
+/** Renders editable target fields for existing inline links in the active post record.
+ * @returns {void} Updates the link target list.
+ */
+function renderPublishedPostEditLinks() {
+  publishedPostEditLinkList.replaceChildren();
+  const links = Array.isArray(activePublishedSectionEdit?.inlineLinks) ? activePublishedSectionEdit.inlineLinks : [];
+  publishedPostEditLinkList.hidden = links.length === 0;
+  links.forEach((link, index) => {
+    const fragment = publishedPostEditLinkTemplate.content.cloneNode(true);
+    const label = fragment.querySelector("[data-published-post-edit-link-label]");
+    const input = fragment.querySelector("[data-published-post-edit-link-url]");
+    if (!label || !input) {
+      return;
+    }
+    label.textContent = t("composerEditLinkLabel", {
+      index: String(index + 1),
+      text: activePublishedSectionEdit.text.slice(link.start, link.end),
+    });
+    input.value = String(link.url || "");
+    input.dataset.linkIndex = String(index);
+    publishedPostEditLinkList.appendChild(fragment);
   });
+}
+
+/** Rebases saved rich-text links as the edited section text changes and accepts link-target edits.
+ * @param {Event} event - Input event from the text or link target controls.
+ * @returns {void} Updates the active edit snapshot.
+ */
+function handlePublishedPostEditInput(event) {
+  const target = event.target;
+  if (target === publishedPostEditText && activePublishedSectionEdit) {
+    const nextText = publishedPostEditText.value;
+    activePublishedSectionEdit.inlineLinks = rebaseComposerInlineLinks(
+      activePublishedSectionEdit.text,
+      nextText,
+      activePublishedSectionEdit.inlineLinks,
+    );
+    activePublishedSectionEdit.text = nextText;
+    renderPublishedPostEditLinks();
+    return;
+  }
+  if (target?.matches?.("[data-published-post-edit-link-url]") && activePublishedSectionEdit) {
+    const linkIndex = Number(target.dataset.linkIndex);
+    const link = activePublishedSectionEdit.inlineLinks[linkIndex];
+    if (link) {
+      link.url = target.value;
+    }
+  }
+}
+
+/** Sends the edited text and image ALT values for the active published section.
+ * @returns {Promise<void>} Resolves after the edit succeeds or its failure is shown.
+ */
+async function savePublishedSectionEdit() {
+  const active = activePublishedSectionEdit;
+  if (!active || publishedPostEditSaveButton.disabled) {
+    return;
+  }
+  publishedPostEditSaveButton.disabled = true;
+  publishedPostEditStatus.textContent = t("composerEditSectionLoading");
+  const imageAltTexts = Array.from(publishedPostEditAltList.querySelectorAll("[data-published-post-edit-alt]"), (input) => input.value);
+  const payload = {
+    uri: active.uri,
+    cid: active.cid,
+    editedAt: active.editedAt,
+    text: publishedPostEditText.value,
+    inlineLinks: active.inlineLinks,
+  };
+  if (imageAltTexts.length > 0) {
+    payload.imageAltTexts = imageAltTexts;
+  }
+  let updateSucceeded = false;
+  try {
+    const result = await sendToServiceWorker("EDIT_PUBLISHED_POST", payload, { timeoutMs: 120000 });
+    updateSucceeded = true;
+    active.button.dataset.cid = result.cid;
+    active.button.dataset.editedAt = result.editedAt;
+    active.cid = result.cid;
+    active.editedAt = result.editedAt;
+    active.button.disabled = true;
+    active.button.textContent = t("composerEditSectionAlreadyUsed");
+    const sectionText = active.button.closest(".publish-result-section")?.querySelector("[data-publish-result-section-text]");
+    if (sectionText) {
+      sectionText.textContent = publishedPostEditText.value;
+    }
+    postingHistory = normalizePostingHistory(updateComposerHistoryPublishedSection(postingHistory, active.uri, result));
+    renderHistoryList();
+    await persistSettings();
+    publishedPostEditStatus.textContent = t("composerEditSectionSaved");
+  } catch (error) {
+    publishedPostEditStatus.textContent = error.message || t("errorTitle");
+    if (!updateSucceeded) {
+      publishedPostEditSaveButton.disabled = false;
+    }
+  }
 }
 
 function formatHistoryTimestamp(value) { return formatApplicationTimestamp(value, currentLocale); }
@@ -9573,6 +9864,11 @@ bindApplicationEvents(historyButton, [{ type: "click", handler: () => {
 } }]);
 
 bindOptionalApplicationEvent(publishResultThreadExplorerButton, "click", handlePublishResultThreadExplorerClick);
+bindOptionalApplicationEvent(publishResultSections, "click", handlePublishedSectionEditClick);
+bindOptionalApplicationEvent(publishResultDialog, "close", stopPublishedSectionEditWindowUpdates);
+bindOptionalApplicationEvent(publishedPostEditSaveButton, "click", savePublishedSectionEdit);
+bindOptionalApplicationEvent(publishedPostEditText, "input", handlePublishedPostEditInput);
+bindOptionalApplicationEvent(publishedPostEditLinkList, "input", handlePublishedPostEditInput);
 bindApplicationEvents(composerButton, [{
   type: "click",
   handler: () => showComposerWorkspace({ redirectPage: true }),
@@ -11509,7 +11805,7 @@ const applicationBootstrap = createApplicationBootstrap({
   consumeNavigation: consumePendingPageSwitchUrl, getHref: () => window.location.href,
   now: () => Date.now(), navigate: (href) => window.location.replace(href),
   bindControllerChange: (handler) => navigator.serviceWorker.addEventListener("controllerchange", handler),
-  register: () => navigator.serviceWorker.register("./sw.js", { scope: "./" }),
+  register: () => navigator.serviceWorker.register("./sw.js", { scope: "./", updateViaCache: "none" }),
   setRegistration: (registration) => { serviceWorkerRegistration = registration; },
   ready: () => navigator.serviceWorker.ready, hydrate: hydrateAppState,
   verifySession, startSessionChecks, checkUpdates: checkForUpdates, report: (error) => console.error(error),

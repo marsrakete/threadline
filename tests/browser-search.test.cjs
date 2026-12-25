@@ -1974,24 +1974,47 @@ for (const pathname of ["/", "/tools.html"]) {
       const translated={first,second:label.textContent,placeholder:input.placeholder,title:input.title,aria:input.getAttribute("aria-label"),alt:image.alt,late:extra.textContent,language:root.lang};
       const elements={};for(const key of ["current","status","created","updated","original","result"])elements[key]=document.createElement("div");
       elements.url=document.createElement("input");elements.dialog=document.createElement("dialog");root.append(elements.dialog);for(const element of Object.values(elements))if(element!==elements.dialog)elements.dialog.append(element);
-      const calls=[];let response={isEdited:true,originalText:"old text",text:"new text",createdAt:"created",updatedAt:"updated"},source="https://example.test/post";
+      const calls=[];let response={isEdited:true,source:"bluesky",historyAvailable:true,versions:[{cid:"old",text:"old text",createdAt:"created",editedAt:"",isCurrent:false},{cid:"new",text:"new text",createdAt:"created",editedAt:"updated",isCurrent:true}],originalText:"old text",text:"new text",createdAt:"created",updatedAt:"updated"},source="https://example.test/post";
       const adapters={document,translate:key=>key,timestamp:value=>"date:"+value,compare:getCurrentPostEditTokenStates,
         request:async(...args)=>{calls.push(args);if(response instanceof Error)throw response;return response;},schedule:callback=>callback(),source:()=>source};
       let invalid=false;try{createPostEditCheckController(elements,{...adapters,request:null});}catch(error){invalid=error instanceof TypeError;}
       const controller=createPostEditCheckController(elements,adapters);controller.open();await controller.check();
-      const edited={text:elements.current.textContent,mark:elements.current.querySelector("mark").textContent,created:elements.created.textContent,visible:!elements.result.hidden};
+      const edited={text:elements.current.textContent,mark:elements.current.querySelector("mark").textContent,created:elements.created.textContent,visible:!elements.result.hidden,history:elements.result.querySelectorAll(".post-edit-version-history li").length};
       controller.reset();const reset=elements.current.childNodes.length===0&&elements.result.hidden;
+      response={isEdited:true,source:"bluesky",historyAvailable:false,versions:[],originalText:"",text:"current text",createdAt:"created",updatedAt:"updated"};await controller.check();
+      const historyUnavailable={status:elements.status.textContent,history:elements.result.querySelectorAll(".post-edit-version-history li").length};
       response={isEdited:false};await controller.check();const unchanged=elements.status.classList.contains("is-unedited");
       response=Error("offline");let failed=false;try{await controller.check();}catch(error){failed=error.message==="offline";}
       elements.url.value=" ";let empty=false;try{await controller.check();}catch(error){empty=error.message==="postEditCheckInvalidUrl";}
       source="new source";controller.open();const liveSource=elements.url.value;controller.close();controller.close();
-      const closed=!elements.dialog.open;root.remove();return {translated,edited,invalid,reset,unchanged,failed,empty,liveSource,closed,helpers,calls:calls.map(call=>[call[0],call[1].url,call[2].timeoutMs])};
+      const closed=!elements.dialog.open;root.remove();return {translated,edited,historyUnavailable,invalid,reset,unchanged,failed,empty,liveSource,closed,helpers,calls:calls.map(call=>[call[0],call[1].url,call[2].timeoutMs])};
     });
     expect(result.translated).toEqual({first:"en:label",second:"fr:label",placeholder:"fr:input",title:"fr:title",aria:"fr:title",alt:"fr:image",late:"fr:late",language:"fr"});
-    expect(result.edited).toEqual({text:"new text",mark:"new",created:"date:created",visible:true});
+    expect(result.edited).toEqual({text:"new text",mark:"new",created:"date:created",visible:true,history:2});
+    expect(result.historyUnavailable).toEqual({status:"postEditCheckBlueskyHistoryUnavailable",history:0});
     expect(result.helpers).toEqual({children:1,card:true,emptyChildren:0,emptyCard:null,title:"literal <b>",aria:"false",ignored:false});
     expect(result).toMatchObject({invalid:true,reset:true,unchanged:true,failed:true,empty:true,liveSource:"new source",closed:true});
-    expect(result.calls).toEqual(Array(3).fill(["CHECK_POST_EDIT","https://example.test/post",120000]));expect(errors).toEqual([]);
+    expect(result.calls).toEqual(Array(4).fill(["CHECK_POST_EDIT","https://example.test/post",120000]));expect(errors).toEqual([]);
+  });
+}
+
+for(const pathname of ["/","/tools.html"]){
+  test(`Thread Explorer renders the native Bluesky edited badge on ${pathname}`,async({page})=>{
+    const errors=[];page.on("pageerror",error=>errors.push(error.message));await prepareSearch(page);await page.goto(pathname);
+    await expect(page.locator("html")).toHaveAttribute("lang","en");
+    const result=await page.evaluate(async()=>{
+      const rendering=await import("/js/shared/shared-post-rendering.js");
+      const {translations}=await import("/js/core/app-i18n.js");
+      const card=document.querySelector("#thread-explorer-node-template").content.firstElementChild.cloneNode(true);
+      const meta=card.querySelector(".thread-explorer-post-meta");
+      meta.textContent=rendering.buildPostMetaText({createdAt:"created",editedAt:"2026-12-19T10:00:00Z"},{
+        formatDate:value=>value,translate:key=>translations.en[key]||key,includeEditedBadge:true,
+      });
+      document.body.append(card);
+      return {text:meta.textContent,visible:!meta.hidden};
+    });
+    await expect(page.locator(".thread-explorer-post-meta").last()).toHaveText("created - Edited");
+    expect(result).toEqual({text:"created - Edited",visible:true});expect(errors).toEqual([]);
   });
 }
 

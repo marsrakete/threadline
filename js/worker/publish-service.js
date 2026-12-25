@@ -3,17 +3,18 @@
  * @returns {object} Frozen publish API.
  */
 globalThis.createThreadlinePublishService = function createThreadlinePublishService(options) {
-  for (const name of ["session", "languages", "interaction", "card", "facets", "upload", "gates", "request", "base", "webBase", "blob", "now"]) {
+  for (const name of ["session", "languages", "interaction", "card", "facets", "upload", "gates", "request", "get", "parseUri", "base", "webBase", "blob", "now"]) {
     if (typeof options?.[name] !== "function") { throw new TypeError("Publish service requires " + name); }
   }
   if (!Number.isInteger(options.maxImages) || options.maxImages < 1) { throw new TypeError("Publish service requires positive maxImages"); }
   const { session: ensureSession, languages: normalizePostLanguageTags, interaction: normalizePostInteractionSettings,
     card: normalizeLinkCard, facets: buildRichTextFacets, upload: uploadBlob, gates: applyPostInteractionGates,
-    request: bskyFetch, base: xrpcBaseForService, webBase: resolvePostWebBase, blob: Blob, now,
+    request: bskyFetch, get: bskyGet, parseUri: parseAtUriParts,
+    base: xrpcBaseForService, webBase: resolvePostWebBase, blob: Blob, now,
     maxImages: MAX_IMAGES_PER_SEGMENT, defaultService: DEFAULT_LOGIN_SERVICE, messages } = options;
   /** Formats progress copy with literal placeholder values. @param {string} key - Message key. @param {object} values - Placeholders. @returns {string} Message. */
   function text(key, values) { return messages[key].replace(/\{(\w+)\}/g, (match, name) => String(values[name])); }
-  /** Publishes segments sequentially with uploads, facets, reply chaining and existing partial-error semantics. @param {object} input - Segments, languages, gates and reply target. @param {Function} notifyProgress - Observer. @returns {Promise<object>} Posts and rate-limit metadata. */
+  /** Publishes segments sequentially with uploads, facets, reply chaining and existing partial-error semantics. @param {object} input - Segments, languages, gates and reply target. @param {Function} notifyProgress - Observer. @returns {Promise<object>} Ordered post URI/CID/createdAt references and rate-limit metadata. */
   async function publishThread({ segments, langs, postInteraction, replyTarget } = {}, notifyProgress = () => {}) {
     if (!Array.isArray(segments) || segments.length === 0) {
       throw new Error(messages.publishSegmentsMissing);
@@ -131,6 +132,7 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
         const ref = {
           uri: created.uri,
           cid: created.cid,
+          createdAt: record.createdAt,
         };
 
         notifyProgress({ message: text("publishGates", { index: segmentIndex + 1, total: segments.length }) });
@@ -168,5 +170,231 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
       rateLimit: latestRateLimit,
     };
   }
-  return Object.freeze({ publish: publishThread });
+  /** Loads an owned post's current text and image ALT values after checking edit eligibility.
+   * @param {object} payload - Published section URI and expected current CID.
+   * @returns {Promise<object>} Editable post snapshot and eligibility metadata.
+   */
+  async function loadPublishedPostForEdit(payload = {}) {
+    const snapshot = await getEditablePostSnapshot(payload);
+    return {
+      uri: snapshot.uri,
+      cid: snapshot.cid,
+      createdAt: String(snapshot.record.createdAt || ""),
+      text: String(snapshot.record.text || ""),
+      inlineLinks: extractInlineLinks(String(snapshot.record.text || ""), snapshot.record.facets),
+      imageAltTexts: readImageAltTexts(snapshot.record.embed),
+    };
+  }
+
+  /** Updates only the selected post record while preserving its URI, creation time, reply and media references.
+   * @param {object} payload - URI/CID, replacement text, optional inline links and image ALT values.
+   * @returns {Promise<object>} Updated URI, CID and unchanged creation time.
+   */
+  async function editPublishedPost(payload = {}) {
+    const snapshot = await getEditablePostSnapshot(payload);
+    const textValue = String(payload.text ?? "");
+    const graphemeCount = countEditedPostGraphemes(textValue);
+    const byteCount = new TextEncoder().encode(textValue).length;
+    if (graphemeCount > 300 || byteCount > 3000) {
+      throw new Error(messages.editTextTooLong);
+    }
+    const richText = await buildRichTextFacets(textValue, snapshot.auth, new Map(), payload.inlineLinks || []);
+    if (richText.unresolvedHandles.length > 0) {
+      throw new Error(text("editMentionMissing", { handles: richText.unresolvedHandles.map((handle) => `@${handle}`).join(", ") }));
+    }
+
+    const record = { ...snapshot.record, text: textValue };
+    if (richText.facets?.length) {
+      record.facets = richText.facets;
+    } else {
+      delete record.facets;
+    }
+    if (Array.isArray(payload.imageAltTexts) && payload.imageAltTexts.length > 0) {
+      record.embed = applyImageAltTexts(snapshot.record.embed, payload.imageAltTexts);
+    }
+
+    let createdResult = null;
+    try {
+      createdResult = await bskyFetch("com.atproto.repo.putRecord", {
+        method: "POST",
+        headers: { authorization: `Bearer ${snapshot.auth.session.accessJwt}` },
+        ...snapshot.auth.oauthRequest,
+        base: xrpcBaseForService(snapshot.auth.pdsUrl || snapshot.auth.service),
+        returnMeta: true,
+        body: JSON.stringify({
+          repo: snapshot.auth.session.did,
+          collection: "app.bsky.feed.post",
+          rkey: snapshot.rkey,
+          record,
+          swapRecord: snapshot.cid,
+        }),
+      });
+    } catch (error) {
+      const status = Number(error?.details?.status || error?.status || 0);
+      if (status === 403 && snapshot.auth.oauthRequest) {
+        throw new Error(messages.editOAuthReconnect);
+      }
+      throw error;
+    }
+    const updated = createdResult.data || {};
+    if (updated.uri !== snapshot.uri || !String(updated.cid || "").trim()) {
+      throw new Error(messages.editUnexpectedUpdateResult);
+    }
+    return {
+      uri: updated.uri,
+      cid: String(updated.cid).trim(),
+      createdAt: String(record.createdAt || ""),
+      editedAt: now(),
+    };
+  }
+
+  /** Loads and validates the owned record, local edit marker and five-minute window before editing.
+   * @param {object} payload - Published section URI/CID and locally stored edit status.
+   * @returns {Promise<object>} Authenticated current record, URI, CID and record key.
+   */
+  async function getEditablePostSnapshot(payload = {}) {
+    const uri = String(payload.uri || "").trim();
+    const expectedCid = String(payload.cid || "").trim();
+    const editedAt = String(payload.editedAt || "").trim();
+    if (editedAt) {
+      throw new Error(messages.editPostAlreadyUsed);
+    }
+    const parsed = parseAtUri(uri);
+    if (!parsed || parsed.collection !== "app.bsky.feed.post" || !expectedCid) {
+      throw new Error(messages.editPostReferenceMissing);
+    }
+    const auth = await ensureSession();
+    if (parsed.repo !== String(auth.session.did || "").trim()) {
+      throw new Error(messages.editPostNotOwned);
+    }
+    const requestOptions = {
+      base: xrpcBaseForService(auth.pdsUrl || auth.service),
+    };
+    const current = await bskyGet("com.atproto.repo.getRecord", {
+      repo: parsed.repo,
+      collection: parsed.collection,
+      rkey: parsed.rkey,
+    }, requestOptions);
+    const record = current?.value;
+    const cid = String(current?.cid || "").trim();
+    if (current?.uri !== uri || !cid || cid !== expectedCid || record?.$type !== "app.bsky.feed.post") {
+      throw new Error(messages.editPostChangedElsewhere);
+    }
+    const createdTimestamp = Date.parse(String(record.createdAt || ""));
+    const currentTimestamp = Date.parse(now());
+    if (!Number.isFinite(createdTimestamp) || !Number.isFinite(currentTimestamp) || currentTimestamp < createdTimestamp ||
+        currentTimestamp - createdTimestamp > 5 * 60 * 1000) {
+      throw new Error(messages.editPostWindowExpired);
+    }
+    return { auth, uri, cid, rkey: parsed.rkey, record };
+  }
+
+  /** Returns image ALT values from standard image or gallery records.
+   * @param {object|null} embed - Raw post embed record.
+   * @returns {string[]} Ordered existing image ALT values.
+   */
+  function readImageAltTexts(embed) {
+    const type = String(embed?.$type || "");
+    if (type === "app.bsky.embed.recordWithMedia") {
+      return readImageAltTexts(embed.media);
+    }
+    let images = [];
+    if (type === "app.bsky.embed.images") {
+      images = Array.isArray(embed.images) ? embed.images : [];
+    } else if (type === "app.bsky.embed.gallery") {
+      images = Array.isArray(embed.items) ? embed.items : [];
+    }
+    return images.map((image) => String(image?.alt || ""));
+  }
+
+  /** Extracts explicit rich-text link ranges for an editable published post.
+   * @param {string} textValue - Record text paired with facet byte offsets.
+   * @param {Array<object>} facets - Existing rich-text facets.
+   * @returns {Array<object>} UTF-16 link ranges and their target URLs.
+   */
+  function extractInlineLinks(textValue, facets) {
+    const links = [];
+    for (const facet of Array.isArray(facets) ? facets : []) {
+      const feature = (Array.isArray(facet.features) ? facet.features : []).find((item) => item?.$type === "app.bsky.richtext.facet#link");
+      if (!feature?.uri) {
+        continue;
+      }
+      const start = utf8OffsetToUtf16Index(textValue, Number(facet.index?.byteStart));
+      const end = utf8OffsetToUtf16Index(textValue, Number(facet.index?.byteEnd));
+      if (start < 0 || end <= start) {
+        continue;
+      }
+      links.push({ start, end, url: String(feature.uri) });
+    }
+    return links;
+  }
+
+  /** Converts one UTF-8 byte offset into a UTF-16 string index.
+   * @param {string} value - Source text.
+   * @param {number} targetByteOffset - Byte offset from an ATProto facet.
+   * @returns {number} Matching UTF-16 index, or -1 when the offset is invalid.
+   */
+  function utf8OffsetToUtf16Index(value, targetByteOffset) {
+    if (!Number.isInteger(targetByteOffset) || targetByteOffset < 0) {
+      return -1;
+    }
+    const encoder = new TextEncoder();
+    let byteOffset = 0;
+    let stringIndex = 0;
+    if (targetByteOffset === 0) {
+      return 0;
+    }
+    for (const character of value) {
+      byteOffset += encoder.encode(character).length;
+      stringIndex += character.length;
+      if (byteOffset === targetByteOffset) {
+        return stringIndex;
+      }
+      if (byteOffset > targetByteOffset) {
+        return -1;
+      }
+    }
+    return -1;
+  }
+
+  /** Applies ALT text updates without changing image blobs, order or aspect ratios.
+   * @param {object|null} embed - Existing raw image or gallery embed.
+   * @param {string[]} altTexts - Replacement ALT text by image order.
+   * @returns {object} Updated embed record.
+   */
+  function applyImageAltTexts(embed, altTexts) {
+    const type = String(embed?.$type || "");
+    if (type === "app.bsky.embed.recordWithMedia") {
+      return { ...embed, media: applyImageAltTexts(embed.media, altTexts) };
+    }
+    let collection = "";
+    if (type === "app.bsky.embed.images") {
+      collection = "images";
+    } else if (type === "app.bsky.embed.gallery") {
+      collection = "items";
+    } else {
+      throw new Error(messages.editAltTextUnsupported);
+    }
+    if (!Array.isArray(embed[collection]) || embed[collection].length !== altTexts.length) {
+      throw new Error(messages.editAltTextMismatch);
+    }
+    const images = embed[collection].map((image, index) => ({
+      ...image,
+      alt: String(altTexts[index] || "").slice(0, 2000),
+    }));
+    return { ...embed, [collection]: images };
+  }
+
+  /** Counts Unicode grapheme clusters for a Bluesky post edit.
+   * @param {string} value - Edited post text.
+   * @returns {number} Grapheme count.
+   */
+  function countEditedPostGraphemes(value) {
+    if (typeof Intl.Segmenter === "function") {
+      return [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value)].length;
+    }
+    return Array.from(value).length;
+  }
+
+  return Object.freeze({ publish: publishThread, loadForEdit: loadPublishedPostForEdit, edit: editPublishedPost });
 };

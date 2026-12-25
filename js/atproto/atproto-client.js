@@ -108,6 +108,28 @@ async function bskyFetch(endpoint, options = {}) { return getAtprotoTransport().
  */
 async function bskyGet(endpoint, query = {}, options = {}) { return getAtprotoTransport().get(endpoint, query, options); }
 
+/** Executes a public AppView GET with query parameters.
+ * @param {string} endpoint - XRPC method path.
+ * @param {object} query - Query parameter map.
+ * @param {AbortSignal} signal - Request deadline signal.
+ * @returns {Promise<object>} Public AppView response.
+ */
+async function bskyGetPublic(endpoint, query = {}, signal) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(query || {})) {
+    if (value !== undefined && value !== null && value !== "") { search.set(key, String(value)); }
+  }
+  let suffix = "";
+  if (search.toString()) { suffix = `?${search.toString()}`; }
+  const response = await fetch(`https://public.api.bsky.app/xrpc/${endpoint}${suffix}`, {
+    method: "GET",
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (!response.ok) { throw new Error(`Public ${endpoint} request failed: ${response.status}`); }
+  return response.json();
+}
+
 /**
  * Resolves the authenticated XRPC base for a stored account.
  * @param {object|null} auth - Stored account entry.

@@ -418,3 +418,63 @@ Ein separat dokumentiertes Gesamtzeichenlimit fuer den ganzen Thread gibt es in 
 - [Lexicon Specification](https://atproto.com/specs/lexicon)
 - [AT Protocol XRPC API Reference](https://docs.bsky.app/docs/api/at-protocol-xrpc-api)
 - [ATProto-Lexicon fuer `app.bsky.feed.post`](https://raw.githubusercontent.com/bluesky-social/atproto/main/lexicons/app/bsky/feed/post.json)
+# Bluesky-Postbearbeitung
+
+## Stand für Threadline
+
+Bluesky erlaubt eine einzelne Bearbeitung innerhalb von fünf Minuten nach Veröffentlichung. Die Bearbeitungshistorie ist öffentlich. Bild- und Videodateien können nicht ausgetauscht werden, Bild-ALT-Texte lassen sich bearbeiten. Maßgeblich für die aktuelle Freigabe und Grenzen ist die offizielle Ankündigung von Bluesky vom 17. Dezember 2026: https://bsky.app/profile/bsky.app/post/3n4uxvt5rns2s. Der Beta-Start vom 15. Dezember nannte zusätzlich die öffentliche Historie: https://bsky.app/profile/bsky.app/post/3n4pwhcnzok2b.
+
+ThreadlineBskyEditDetector implementiert Erkennung über `editedAt`, CID-Abweichungen in Antwortbezügen und `app.bsky.feed.getPostVersions`. Threadline übernimmt den URI-/CID-Prüfvertrag im eigenen `js/worker/post-check-service.js`; die öffentlichen Fassungen werden über den App View geladen. Die Detector-Dateien liegen in einem anderen Projekt und wurden nicht verändert.
+
+## Phase A – technische Prüfung
+
+- Ein Post behält bei einer Bearbeitung seine AT-URI. Die CID bezeichnet den jeweiligen Record-Inhalt und ändert sich mit der Fassung.
+- Threadline veröffentlicht jeden Thread-Abschnitt per `com.atproto.repo.createRecord` und verkettet Folgeposts über Root- und Parent-Referenzen mit URI und CID. Siehe `js/worker/publish-service.js`.
+- Daraus folgt, dass nachgelagerte Antworten auf eine ältere CID verweisen können. Threadline sollte bei Anzeige und Import die Referenz-CID als historischen Bezug erhalten und Abweichungen zur aktuellen CID sichtbar machen. Das Ersetzen der gespeicherten Parent-CID würde die tatsächlich veröffentlichte Referenz verschleiern.
+- Die native Historie ist eine eigene Bluesky-Datenquelle. Threadlines bestehende `editInfo`-Normalisierung erkennt ausschließlich Mu-Felder `originalText` und `updatedAt` in `js/worker/explorer-models.js`. Sie ist kein Ersatz für die native Versions-API.
+- Die Versionshistorie darf nicht aus bloßen Zeitstempeln rekonstruiert werden. Fassungen müssen anhand derselben URI und ihrer CIDs zugeordnet werden. Wenn der Versions-Endpunkt fehlt oder inkonsistente Daten liefert, bleibt die Historie unbekannt.
+- Die neue Bluesky-Funktion erlaubt eine Bearbeitung binnen fünf Minuten. Weil ein Thread aus mehreren separaten Records besteht, hat jeder Abschnitt sein eigenes Zeitfenster und sein eigenes einmaliges Bearbeitungsrecht.
+
+## Phase B – Auswirkungen und Integrationsgrenzen
+
+### Archivdaten
+
+Archive speichern aktuell pro URI eine aktuelle CID und einen einzelnen Record. `mergeArchivePostEntity` ersetzt CID und Record bei Eingang neuer Daten, während viele optionale Felder nur bei nichtleeren Werten ersetzt werden. Das kann bei bearbeiteten Posts veraltete Facets, Links oder Edit-Metadaten stehen lassen. Vor nativer Edit-Unterstützung muss das Zusammenführen eine vollständige aktuelle Record-Fassung übernehmen, auch wenn Arrays oder Werte geleert wurden.
+
+Ein Archiv, das über mehrere Zeitpunkte aktualisiert wird, sollte die beobachteten Fassungen zusätzlich unter derselben URI mit CID und Record aufbewahren. Ein erstmaliger Import nach einer Bearbeitung kann die ursprüngliche Fassung nicht zuverlässig zurückgewinnen, sofern die öffentliche Versions-API sie nicht liefert. Exportformate sollten aktuelle Fassung und verfügbare Historie klar unterscheiden.
+
+### Thread- und Interaktionsbezüge
+
+Antwort-Root und Parent speichern URI und CID. Die URI bleibt stabil, aber eine schon veröffentlichte Antwort kann weiterhin die vorherige CID nennen. Das ist ein beobachtbarer Versionsunterschied und muss als solcher erhalten bleiben. Die genaue Wirkung auf Bluesky-Threadansicht, Moderation und andere Clients ist mit dem vorhandenen lokalen Code allein nicht abschließend belegt.
+
+Likes und Reposts referenzieren ebenfalls URI und CID. Vor Änderungen an deren Auswertung ist zu klären, wie App View und Versions-Endpunkt diese Referenzen nach einem Edit darstellen. Threadline sollte nicht stillschweigend einen alten Bezug als aktuellen umdeuten.
+
+### Veröffentlichung und OAuth
+
+Der Composer veröffentlicht Thread-Abschnitte sequenziell über `com.atproto.repo.createRecord`. Die neue Edit-Aktion aktualisiert nach ausdrücklichem Klick genau einen bereits veröffentlichten Post über `com.atproto.repo.putRecord` mit `swapRecord`. Die OAuth-Metadaten erlauben `create`, `update` und `delete` für `app.bsky.feed.post`; Gate-Collections behalten `create` und `delete`. Bereits erteilte OAuth-Freigaben werden durch eine Metadatenänderung nicht erweitert und müssen für Update-Zugriff erneuert werden.
+
+### Nachträgliches Bearbeiten veröffentlichter Thread-Abschnitte
+
+Nach erfolgreicher Veröffentlichung hält Threadline die einzelnen Abschnitte mit ihrer URI, CID und Veröffentlichungszeit verfügbar. Jeder Abschnitt hat sein eigenes Fünf-Minuten-Fenster und genau einen Edit. Der Text samt Links, Hashtags und Erwähnungen sowie die ALT-Texte vorhandener Bilder lassen sich korrigieren. Threadline aktualisiert dafür ausschließlich den gewählten Post; veröffentlichte Abschnittsgrenzen bleiben fest und der Thread wird nicht automatisch neu aufgeteilt oder erneut veröffentlicht.
+
+Die Umsetzung ist als eigener Composer-Ausbau in vier TODO-Phasen dokumentiert: Veröffentlichungszuordnung und UX, gezieltes Aktualisieren eines Abschnitts, Zeit-/Einmal-Edit-Gates sowie OAuth und Abnahme.
+
+Phasen A bis C sind implementiert: ein vollständig erfolgreicher Publish liefert pro Abschnitt URI, CID und Record-Zeit; die Composer-Historie bewahrt diese geordnete Zuordnung. Das Erfolgsfenster zeigt Text, Zeit, Direktlink und das verbleibende Edit-Fenster je Abschnitt. Der gewählte Post kann mit Text-/Link-Facet-/Hashtag-/Erwähnungs- und Bild-ALT-Korrekturen aktualisiert werden. Der Worker prüft Eigentümer, Zeitfenster und erwartete CID und schreibt mit `swapRecord`; andere Abschnitte und die gespeicherten Reply-/Embed-Felder bleiben unangetastet. Ein erfolgreicher Edit speichert neue CID und Edit-Zeit und deaktiviert den Abschnitt.
+
+Die Update-Berechtigung ist nur für `app.bsky.feed.post` ergänzt; bestehende OAuth-Freigaben werden dadurch nicht erweitert. Bei fehlender Update-Freigabe weist Threadline auf erneutes Verbinden hin. Phasen und OAuth-Flow sind noch nicht getestet oder live abgenommen.
+
+### Bestehendes Mu-Werkzeug
+
+`Post-Änderung prüfen` liest bisher `originalText` und `updatedAt` aus Mu-spezifischen Record-Feldern. UI-Hilfetexte beschreiben genau diese Quelle. Die native Bluesky-Historie sollte als eigener Prüfpfad eingebunden werden, damit bestehende Mu-Daten korrekt behandelt werden und Bluesky-Fassungen nicht fälschlich als Mu-Metadaten erscheinen.
+
+## Ergebnis und Empfehlung
+
+Phase A/B ist abgeschlossen. In Phase C ist die öffentliche Versionshistorie als schreibgeschützter Prüfpfad integriert. Thread Explorer übernimmt `editedAt`, bietet auf bearbeiteten Posts „Versionen anzeigen“ und hält Mu-Metadaten getrennt. Bei Antworten weist die Live-Ansicht außerdem auf eine Parent- oder Root-CID hin, die von der aktuellen CID eines bearbeiteten Posts abweicht. Die gespeicherte URI/CID wird dabei nicht verändert.
+
+Der Codepfad für Likes, Reposts und Quotes ist geprüft; der Vergleich der App-View-Antworten mit alter und aktueller CID bleibt für die spätere Live-Abnahme offen. Bis dahin gibt es dafür keine neue Schlussfolgerung in der Oberfläche. Archivmodell und Archivexport bleiben in der TODO geparkt. Die Abnahme des neuen Composer-Edits und der OAuth-Neuverbindung ist noch offen.
+
+### Likes, Reposts und Quotes: aktueller Live-Pfad
+
+Die Reaktions-Popups laden Likes, Reposts und Quotes nur auf ausdrücklichen Klick und übergeben dabei URI und CID der angezeigten aktuellen Post-Fassung an App View. Die Antworten werden für die Oberfläche auf Accounts reduziert; Quote-Ergebnisse erscheinen als Autoren. Threadline beobachtet Interaktionen nicht im Hintergrund und zeigt über diese Knöpfe keine Interaktionen zu älteren Fassungen. Die Versionsansicht lädt beim Klick auf „Versionen anzeigen“ den verfügbaren Verlauf und zeigt den bestehenden Textvergleich zwischen ursprünglicher und aktueller Fassung mit markierten Textänderungen.
+
+Ein mögliches späteres Analysewerkzeug könnte Fassungen und Interaktionen gezielt vergleichen. Das ist kein Teil der aktuellen Live-Ansicht und würde nur auf ausdrücklichen Aufruf arbeiten. Das einmalige Edit innerhalb von fünf Minuten begrenzt den Umfang, ersetzt aber keine konkrete Planung der Analyse.

@@ -226,6 +226,7 @@ globalThis.createThreadlineExplorerModels = function createThreadlineExplorerMod
       text: String(record.text || "").trim(),
       createdAt: String(record.createdAt || postView.indexedAt || "").trim(),
       indexedAt: String(postView.indexedAt || "").trim(),
+      editedAt: String(postView.editedAt || "").trim(),
       langs: arrayOrEmpty(record.langs),
       facets: arrayOrEmpty(record.facets),
       author: normalizeThreadExplorerActor(postView.author || {}),

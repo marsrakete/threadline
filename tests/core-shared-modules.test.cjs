@@ -1240,6 +1240,18 @@ test("shared profile, URL, engagement and edit models preserve domain semantics 
   assert.equal(posts.removeThreadExplorerCardUrlFromText("literal [x]", "[x]"), "literal ");
   assert.equal(posts.getThreadExplorerEngagementScore({ likeCount: 1, replyCount: 2, repostCount: 3, quoteCount: 4 }), 35);
   assert.equal(posts.getThreadExplorerEngagementScore({}), 0);
+  assert.equal(posts.buildPostMetaText({ createdAt: "created", editedAt: "2026-12-19T10:00:00Z" }, {
+    formatDate: value => value, translate: key => key, includeEditedBadge: true,
+  }), "created - threadExplorerEditedBadge");
+  assert.equal(posts.buildPostMetaText({ createdAt: "created", editedAt: "invalid" }, {
+    formatDate: value => value, translate: key => key, includeEditedBadge: true,
+  }), "created");
+  assert.deepEqual(posts.buildPostEditButtonModel({ uri: "at://did:plc:test/app.bsky.feed.post/edited", editedAt: "2026-12-19T10:00:00Z" }), {
+    isVisible: true, uri: "at://did:plc:test/app.bsky.feed.post/edited",
+  });
+  assert.deepEqual(posts.buildPostEditButtonModel({ uri: "at://did:plc:test/app.bsky.feed.post/plain", editedAt: "invalid" }), {
+    isVisible: false, uri: "at://did:plc:test/app.bsky.feed.post/plain",
+  });
   for (const [score, tier] of [[0,"quiet"],[39,"quiet"],[40,"warm"],[180,"hot"],[1000,"viral"],["bad","quiet"]]) assert.equal(posts.getThreadExplorerEngagementTier(score), tier);
   assert.equal(posts.getArchiveExternalCard({ externalCard: { url: "https://example.test" } }).url, "https://example.test"); assert.equal(posts.getArchiveExternalCard(null), null);
   assert.deepEqual(posts.tokenizePostEditText("ä😀 z"), ["ä", "😀", " ", "z"]); assert.deepEqual(posts.tokenizePostEditText(null), []);

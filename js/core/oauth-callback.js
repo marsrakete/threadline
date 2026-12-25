@@ -20,7 +20,7 @@ function showError(key) {
 /** Registers or finds the worker before the callback is sent. @returns {Promise<ServiceWorkerRegistration>} Active worker registration. */
 async function ready() {
   const base = new URL("../../", import.meta.url);
-  await navigator.serviceWorker.register(new URL("sw.js", base), { scope: base.href }).catch(() => {});
+  await navigator.serviceWorker.register(new URL("sw.js", base), { scope: base.href, updateViaCache: "none" }).catch(() => {});
   const timeout = AbortSignal.timeout(12_000);
   return new Promise((resolve, reject) => {
     timeout.addEventListener("abort", () => reject(timeout.reason), { once: true });
