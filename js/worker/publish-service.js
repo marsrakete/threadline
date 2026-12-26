@@ -12,6 +12,10 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
     request: bskyFetch, get: bskyGet, parseUri: parseAtUriParts,
     base: xrpcBaseForService, webBase: resolvePostWebBase, blob: Blob, now,
     maxImages: MAX_IMAGES_PER_SEGMENT, defaultService: DEFAULT_LOGIN_SERVICE, messages } = options;
+  let resolvePostRepoDid = async () => "";
+  if (typeof options.resolveRepo === "function") {
+    resolvePostRepoDid = options.resolveRepo;
+  }
   /** Formats progress copy with literal placeholder values. @param {string} key - Message key. @param {object} values - Placeholders. @returns {string} Message. */
   function text(key, values) { return messages[key].replace(/\{(\w+)\}/g, (match, name) => String(values[name])); }
   /** Publishes segments sequentially with uploads, facets, reply chaining and existing partial-error semantics. @param {object} input - Segments, languages, gates and reply target. @param {Function} notifyProgress - Observer. @returns {Promise<object>} Ordered post URI/CID/createdAt references and rate-limit metadata. */
@@ -222,7 +226,7 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
         base: xrpcBaseForService(snapshot.auth.pdsUrl || snapshot.auth.service),
         returnMeta: true,
         body: JSON.stringify({
-          repo: snapshot.auth.session.did,
+          repo: snapshot.ownerDid,
           collection: "app.bsky.feed.post",
           rkey: snapshot.rkey,
           record,
@@ -264,7 +268,18 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
       throw new Error(messages.editPostReferenceMissing);
     }
     const auth = await ensureSession();
-    if (parsed.repo !== String(auth.session.did || "").trim()) {
+    const activeDids = new Set([auth.did, auth.session?.did].map((did) => String(did || "").trim()).filter(Boolean));
+    const activeHandles = new Set([auth.handle, auth.session?.handle]
+      .map((handle) => String(handle || "").trim().toLowerCase()).filter(Boolean));
+    let postOwnerDid = parsed.repo;
+    if (!postOwnerDid.startsWith("did:")) {
+      if (activeHandles.has(postOwnerDid.toLowerCase())) {
+        postOwnerDid = String(auth.did || auth.session?.did || "").trim();
+      } else {
+        postOwnerDid = String(await resolvePostRepoDid(postOwnerDid, auth) || "").trim();
+      }
+    }
+    if (!activeDids.has(postOwnerDid)) {
       throw new Error(messages.editPostNotOwned);
     }
     const requestOptions = {
@@ -286,7 +301,7 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
         currentTimestamp - createdTimestamp > 5 * 60 * 1000) {
       throw new Error(messages.editPostWindowExpired);
     }
-    return { auth, uri, cid, rkey: parsed.rkey, record };
+    return { auth, ownerDid: postOwnerDid, uri, cid, rkey: parsed.rkey, record };
   }
 
   /** Returns image ALT values from standard image or gallery records.

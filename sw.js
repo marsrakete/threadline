@@ -1317,6 +1317,7 @@ function getWorkerPublishService() {
       card: normalizeLinkCard, facets: buildRichTextFacets, upload: uploadBlob,
       gates: (...args) => getWorkerInteractionService().gates(...args), request: bskyFetch,
       get: bskyGet, parseUri: parseAtUriParts,
+      resolveRepo: (repo, auth) => resolveHandleToDid(repo, auth, new Map()),
       base: xrpcBaseForService, webBase: resolvePostWebBase, blob: Blob, now: () => new Date().toISOString(),
       maxImages: MAX_IMAGES_PER_SEGMENT, defaultService: DEFAULT_LOGIN_SERVICE, messages: globalThis.ThreadlineAdapterMessages,
     });
