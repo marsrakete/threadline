@@ -1011,6 +1011,8 @@ const publishResultThreadExplorerButton = document.querySelector("#publish-resul
 const publishResultLink = document.querySelector("#publish-result-link");
 const publishResultSections = document.querySelector("#publish-result-sections");
 const publishResultSectionTemplate = document.querySelector("#publish-result-section-template");
+import { createOwnerMenu } from "./js/tools/thread-explorer.js";
+import { reconcileExplorerEdits } from "./js/tools/thread-explorer.js";
 const publishedPostEditDialog = document.querySelector("#published-post-edit-dialog");
 const publishedPostEditStatus = document.querySelector("#published-post-edit-status");
 const publishedPostEditText = document.querySelector("#published-post-edit-text");
@@ -2413,6 +2415,7 @@ function getThreadExplorerAccountContext() {
       get items() { return threadExplorerItems; }, set items(value) { threadExplorerItems = value; },
     }, { account: threadExplorerAccountInput, mode: threadExplorerAccountModeSelect }, { getThreadExplorerOwnActorFromTools, isThreadExplorerForeignAccountModeFromTools, normalizeThreadExplorerActor, isThreadExplorerOwnActorFromTools, isThreadExplorerForeignActorFocusModeFromTools, createThreadExplorerActorStubFromTools, getThreadExplorerActorFocusId, normalizeThreadExplorerAccountMode, normalizeThreadExplorerActorFocusModeFromTools },
     { render: renderThreadExplorerWorkspace, persist: persistSettings, loadActor: loadThreadExplorerActorFocusFeed,
+      rememberFocus: rememberExplorerOwnFocus,
       loadFeed: loadThreadExplorerFeed, loadSources: loadThreadExplorerFeedSources });
   }
   return threadExplorerAccountContext;
@@ -2428,6 +2431,15 @@ let threadExplorerFeedSourcesLoading = false;
 let threadExplorerFeedSourcesAccountDid = "";
 let threadExplorerActorFocusActor = null;
 let threadExplorerActorFocusMode = "posts";
+const deletedExplorerUris = new Set();
+/** Filters stale feed responses after confirmed deletions.
+ * @param {object[]} items - Feed or account entries.
+ * @returns {object[]} Entries still available in this session.
+ */
+function availableExplorerItems(items) {
+  reconcileExplorerEdits(items);
+  return items.filter(item => !deletedExplorerUris.has(item?.post?.uri));
+}
 let threadExplorerActorFocusItems = [];
 let threadExplorerActorFocusCursor = "";
 let threadExplorerActorFocusHasMore = false;
@@ -2547,6 +2559,20 @@ const threadExplorerFocusController = createThreadExplorerFocusController({
   getViewport: () => ({ zoom: threadExplorerViewState.zoom, panX: threadExplorerViewState.panX, panY: threadExplorerViewState.panY }),
   calculatePan: calculateThreadExplorerNodePan, setViewport: setThreadExplorerViewport,
   render: applyThreadExplorerStageTransform, renderEdges: scheduleThreadExplorerEdgeRender,
+});
+/** Stores only the own-post filter for the active account. @returns {void} */
+function rememberExplorerOwnFocus() {
+  if (!authAccountDid) { return; }
+  let mode = "";
+  if (threadExplorerActorFocusActor?.originalOnly && threadExplorerActorFocusActor.did === authAccountDid) {
+    mode = threadExplorerActorFocusMode;
+  }
+  ownFocusPreference.save(mode);
+}
+const ownFocusPreference = createThreadExplorerViewPreference({
+  getStorage: () => window.localStorage,
+  get key() { return THREAD_EXPLORER_SELECTION_STORAGE_KEY + ".own." + authAccountDid; },
+  normalize: value => String(value || ""), fallback: "",
 });
 const threadExplorerSelectionPreferences = createThreadExplorerSelectionPreferences({
   getStorage: () => window.localStorage, key: THREAD_EXPLORER_SELECTION_STORAGE_KEY,
@@ -4051,7 +4077,8 @@ function showThreadExplorerWorkspace() {
     return;
   }
 
-  restoreThreadExplorerSelectionPreference();
+  const ownMode = ownFocusPreference.read();
+  if (!ownMode) { restoreThreadExplorerSelectionPreference(); }
   restoreThreadExplorerOrientationPreference();
   restoreThreadExplorerViewModePreference();
   currentWorkspace = "threadExplorer";
@@ -4060,6 +4087,14 @@ function showThreadExplorerWorkspace() {
   setVisibleWorkspace(currentWorkspace);
   applyHashtagPaneContext();
   updateAuthButtons();
+  if (ownMode && authAccountDid && threadExplorerActorFocusActor?.did !== authAccountDid) {
+    const saved = getStoredThreadExplorerSelectionPreference();
+    getThreadExplorerAccountContext().loadOwnPosts(ownMode);
+    if (saved?.selectedUri?.startsWith("at://" + authAccountDid + "/app.bsky.feed.post/")) {
+      void selectThreadExplorerPost(saved.selectedUri);
+    }
+    return;
+  }
   renderThreadExplorerWorkspace();
   void loadThreadExplorerFeedSources();
   if (!threadExplorerItems.length && !threadExplorerLoadingFeed) {
@@ -4467,7 +4502,7 @@ function getThreadExplorerPostCardDisplayModel(post, interactiveMetricTypes = []
         includeEditedBadge: true,
       });
     },
-    buildDisplayText: getThreadExplorerPostDisplayText,
+    preservePostText: true,
     buildExternalCardDisplay: getThreadExplorerExternalCardDisplayModel,
     buildMetricEntries: getLocalizedPostMetricEntries,
     interactiveMetricTypes,
@@ -4987,6 +5022,9 @@ function renderThreadExplorerEdges() {
  * @returns {void}
  */
 function setThreadExplorerSource(source) {
+  if (threadExplorerActorFocusActor?.originalOnly) {
+    getThreadExplorerAccountContext().close();
+  }
   getThreadExplorerAccountContext().invalidate();
   threadExplorerViewState.source = normalizeThreadExplorerSource(source);
   threadExplorerController.setSource(threadExplorerViewState.source);
@@ -5333,7 +5371,7 @@ function createThreadExplorerFeedItemFragment(item) {
     getActorLabel: getThreadExplorerActorLabel,
     setAvatar: setAvatarImage,
     formatDate: formatThreadExplorerDate,
-    getPreviewText: getThreadExplorerPreviewText,
+    getPreviewText: post => post.text || t("threadExplorerNoText"),
     onClick: handleThreadExplorerFeedItemClick,
   });
 }
@@ -5470,7 +5508,7 @@ async function loadThreadExplorerActorFocusFeed(options = {}) {
     append: options.append,
     state: {
       get items() { return threadExplorerActorFocusItems; },
-      set items(value) { threadExplorerActorFocusItems = value; },
+      set items(value) { threadExplorerActorFocusItems = availableExplorerItems(value); },
       get cursor() { return threadExplorerActorFocusCursor; },
       set cursor(value) { threadExplorerActorFocusCursor = value; },
       get hasMore() { return threadExplorerActorFocusHasMore; },
@@ -5499,7 +5537,13 @@ function openThreadExplorerActorFocus(...args) { return getThreadExplorerAccount
  * Clears the current Thread Explorer Actor-Fokus card.
  * @returns {void}
  */
-function closeThreadExplorerActorFocus(...args) { return getThreadExplorerAccountContext().close(...args); }
+function closeThreadExplorerActorFocus(...args) {
+  const wasOwnList = threadExplorerActorFocusActor?.originalOnly;
+  getThreadExplorerAccountContext().close(...args);
+  if (wasOwnList && !threadExplorerItems.length) {
+    void loadThreadExplorerFeed({ reset: true, clearSelection: true });
+  }
+}
 
 /**
  * Changes the current Actor-Fokus feed mode.
@@ -5511,6 +5555,7 @@ function handleThreadExplorerActorModeChange(event) {
     normalizeMode: normalizeThreadExplorerActorFocusModeFromTools,
     setMode: (mode) => {
       threadExplorerActorFocusMode = mode;
+      rememberExplorerOwnFocus();
     },
     loadFeed: loadThreadExplorerActorFocusFeed,
   });
@@ -5594,6 +5639,7 @@ function hydrateThreadExplorerCardContent(card = null) {
     return;
   }
   const post = card._threadExplorerPost || null;
+  bindOwnerMenu(card, post);
   hydrateThreadExplorerCard(card, post, {
     getDisplayModel(currentPost) {
       return getThreadExplorerPostCardDisplayModel(currentPost, [
@@ -6149,6 +6195,7 @@ function renderThreadExplorerQuoteCard(post, fragment) {
   renderThreadExplorerQuotePostCard(post, fragment, {
     buildDisplay(quote) {
       return buildQuoteCardDisplayModel(quote, {
+        preservePostText: true,
         fallbackAuthorLabel: t("threadExplorerUnknownAuthor"),
         noTextFallback: t("threadExplorerNoText"),
         buildPostUrl: buildThreadExplorerPostWebUrl,
@@ -6191,7 +6238,7 @@ async function loadThreadExplorerFeed(options = {}) {
       get hasMore() { return threadExplorerHasMore; },
       set hasMore(value) { threadExplorerHasMore = value; },
       get items() { return threadExplorerItems; },
-      set items(value) { threadExplorerItems = value; },
+      set items(value) { threadExplorerItems = availableExplorerItems(value); },
       get loading() { return threadExplorerLoadingFeed; },
       set loading(value) { threadExplorerLoadingFeed = value; },
     },
@@ -6222,6 +6269,7 @@ async function loadThreadExplorerFeed(options = {}) {
     })),
     sortItems: sortThreadExplorerFeedItemsByDate,
     restoreSelection: async (allowStoredOutsideFeed) => {
+      if (threadExplorerActorFocusActor?.originalOnly || ownFocusPreference.read()) { return; }
       const selectionUri = getThreadExplorerPreferredSelectionUri({ allowStoredOutsideFeed });
       if (selectionUri) {
         await selectThreadExplorerPost(selectionUri);
@@ -6253,7 +6301,10 @@ async function selectThreadExplorerPost(uri) {
       get cardZoom() { return threadExplorerCardZoomState; },
       set cardZoom(value) { threadExplorerCardZoomState = value; },
       get tree() { return threadExplorerTree; },
-      set tree(value) { threadExplorerTree = value; },
+      set tree(value) {
+        reconcileExplorerEdits([value]);
+        threadExplorerTree = value;
+      },
       get error() { return threadExplorerThreadError; },
       set error(value) { threadExplorerThreadError = value; },
     },
@@ -7235,6 +7286,10 @@ function handleThreadExplorerLaunchClick() {
  * @returns {void}
  */
 function handleThreadExplorerRefreshClick() {
+  if (threadExplorerActorFocusActor?.originalOnly) {
+    void loadThreadExplorerActorFocusFeed({ append: false });
+    return;
+  }
   void loadThreadExplorerFeed({ reset: true, clearSelection: true });
 }
 
@@ -9229,8 +9284,15 @@ function stopPublishedSectionEditWindowUpdates() {
  */
 async function handlePublishedSectionEditClick(event) {
   const button = event.target?.closest?.("[data-publish-result-section-edit]");
-  const uri = String(button?.dataset?.uri || "").trim();
-  const cid = String(button?.dataset?.cid || "").trim();
+  await openPublishedEditor(button, button?.dataset);
+}
+
+/** Opens the shared editor. @param {HTMLElement} button - Invoking control.
+ * @param {object} reference - Post identity. @param {boolean} explorer - Refresh tree after saving.
+ * @returns {Promise<void>} Dialog initialization. */
+async function openPublishedEditor(button, reference, explorer = false) {
+  const uri = String(reference?.uri || "").trim();
+  const cid = String(reference?.cid || "").trim();
   if (!button || button.disabled || !uri || !cid) {
     return;
   }
@@ -9244,6 +9306,7 @@ async function handlePublishedSectionEditClick(event) {
       editedAt: String(button.dataset.editedAt || "").trim(),
     }, { timeoutMs: 120000 });
     activePublishedSectionEdit = {
+      explorer,
       button,
       uri,
       cid,
@@ -9355,15 +9418,22 @@ async function savePublishedSectionEdit() {
   try {
     const result = await sendToServiceWorker("EDIT_PUBLISHED_POST", payload, { timeoutMs: 120000 });
     updateSucceeded = true;
-    active.button.dataset.cid = result.cid;
-    active.button.dataset.editedAt = result.editedAt;
-    active.cid = result.cid;
-    active.editedAt = result.editedAt;
-    active.button.disabled = true;
-    active.button.textContent = t("composerEditSectionAlreadyUsed");
-    const sectionText = active.button.closest(".publish-result-section")?.querySelector("[data-publish-result-section-text]");
-    if (sectionText) {
-      sectionText.textContent = publishedPostEditText.value;
+    if (active.explorer) {
+      reconcileExplorerEdits([threadExplorerTree, ...threadExplorerItems, ...threadExplorerActorFocusItems], result);
+      publishedPostEditDialog.close();
+      renderThreadExplorerWorkspace();
+      void selectThreadExplorerPost(active.uri);
+    } else {
+      active.button.dataset.cid = result.cid;
+      active.button.dataset.editedAt = result.editedAt;
+      active.cid = result.cid;
+      active.editedAt = result.editedAt;
+      active.button.disabled = true;
+      active.button.textContent = t("composerEditSectionAlreadyUsed");
+      const sectionText = active.button.closest(".publish-result-section")?.querySelector("[data-publish-result-section-text]");
+      if (sectionText) {
+        sectionText.textContent = payload.text;
+      }
     }
     postingHistory = normalizePostingHistory(updateComposerHistoryPublishedSection(postingHistory, active.uri, result));
     renderHistoryList();
@@ -9866,6 +9936,29 @@ bindApplicationEvents(historyButton, [{ type: "click", handler: () => {
 bindOptionalApplicationEvent(publishResultThreadExplorerButton, "click", handlePublishResultThreadExplorerClick);
 bindOptionalApplicationEvent(publishResultSections, "click", handlePublishedSectionEditClick);
 bindOptionalApplicationEvent(publishResultDialog, "close", stopPublishedSectionEditWindowUpdates);
+const bindOwnerMenu = createOwnerMenu({
+  dialog: document.querySelector("#own-actions"), account: () => authAccountDid, t,
+  request: sendToServiceWorker, edit: (post, button) => openPublishedEditor(button, post, true),
+  refresh: (post, deletedUris = [post.uri]) => {
+    for (const uri of deletedUris) { deletedExplorerUris.add(uri); }
+    threadExplorerActorFocusItems = availableExplorerItems(threadExplorerActorFocusItems);
+    threadExplorerItems = availableExplorerItems(threadExplorerItems);
+    const affected = deletedExplorerUris.has(threadExplorerSelectedUri) ||
+      threadExplorerTree?.post?.uri === post.rootUri;
+    if (affected) {
+      threadExplorerSelectedUri = "";
+      threadExplorerTree = null;
+      threadExplorerThreadError = "";
+      threadExplorerCollapsedUris.clear();
+      clearThreadExplorerRenderedMediaCache();
+      clearThreadExplorerSelectionPreference();
+    }
+    renderThreadExplorerWorkspace();
+    if (affected && post.rootUri && !deletedExplorerUris.has(post.rootUri)) {
+      void selectThreadExplorerPost(post.rootUri);
+    }
+  },
+});
 bindOptionalApplicationEvent(publishedPostEditSaveButton, "click", savePublishedSectionEdit);
 bindOptionalApplicationEvent(publishedPostEditText, "input", handlePublishedPostEditInput);
 bindOptionalApplicationEvent(publishedPostEditLinkList, "input", handlePublishedPostEditInput);
@@ -9910,7 +10003,13 @@ bindThreadExplorerWorkspaceEvents({
     applyThreadExplorerAccountInput({ loadFeed: true });
   },
   useOwnAccountClick: handleThreadExplorerUseOwnAccountClick,
-  loadOwnPostsClick: () => getThreadExplorerAccountContext().loadOwnPosts(),
+  loadOwnPostsClick: () => {
+    clearThreadExplorerSelectionPreference();
+    threadExplorerSelectedUri = "";
+    threadExplorerTree = null;
+    threadExplorerThreadError = "";
+    getThreadExplorerAccountContext().loadOwnPosts();
+  },
   accountModeChange: handleThreadExplorerAccountModeChange,
   feedChange: handleThreadExplorerFeedSelectChange,
 });

@@ -5,29 +5,29 @@
   "method": "AST inventory of every top-level named function, not a function-length filter. Category is structural evidence, not a completion verdict. Shared-state reads/writes include nested callbacks; property mutation requires the manual review described in MODULARIZATION-AUDIT.md.",
   "files": {
     "app.js": {
-      "sourceSha256": "2f24bd219f216692a6e2e79c079f1656c5b8b43018d332254b194195873858cf",
-      "functionCount": 661,
+      "sourceSha256": "134488ce1d64262556ead3c32319865e9d0b4b3a9a5184e6cd4ca7fa1061da51",
+      "functionCount": 672,
       "unresolvedBindings": [],
       "domains": {
         "core": {
-          "total": 115,
+          "total": 117,
           "adapters": 91,
           "composition": 2,
-          "behavior": 22,
+          "behavior": 24,
           "stateWriters": 12
         },
         "composer": {
-          "total": 93,
+          "total": 99,
           "adapters": 86,
           "composition": 1,
-          "behavior": 6,
-          "stateWriters": 11
+          "behavior": 12,
+          "stateWriters": 15
         },
         "explorer": {
-          "total": 246,
-          "adapters": 171,
+          "total": 247,
+          "adapters": 168,
           "composition": 1,
-          "behavior": 74,
+          "behavior": 78,
           "stateWriters": 33
         },
         "network": {
@@ -38,11 +38,11 @@
           "stateWriters": 1
         },
         "archive": {
-          "total": 65,
+          "total": 67,
           "adapters": 56,
           "composition": 1,
-          "behavior": 8,
-          "stateWriters": 8
+          "behavior": 10,
+          "stateWriters": 10
         },
         "search": {
           "total": 64,
@@ -160,6 +160,27 @@
             "threadExplorerLoadingFeed",
             "threadExplorerLoadingThread"
           ]
+        },
+        {
+          "name": "availableExplorerItems",
+          "domain": "core",
+          "category": "behavior",
+          "stateReads": [
+            "deletedExplorerUris"
+          ],
+          "stateWrites": []
+        },
+        {
+          "name": "rememberExplorerOwnFocus",
+          "domain": "core",
+          "category": "behavior",
+          "stateReads": [
+            "authAccountDid",
+            "ownFocusPreference",
+            "threadExplorerActorFocusActor",
+            "threadExplorerActorFocusMode"
+          ],
+          "stateWrites": []
         },
         {
           "name": "getLivePostInteractions",
@@ -1521,7 +1542,10 @@
           "category": "behavior",
           "stateReads": [
             "authAccount",
+            "authAccountDid",
             "currentWorkspace",
+            "ownFocusPreference",
+            "threadExplorerActorFocusActor",
             "threadExplorerItems",
             "threadExplorerLoadingFeed"
           ],
@@ -1793,9 +1817,18 @@
           "stateWrites": []
         },
         {
+          "name": "getThreadExplorerPostReferenceWarning",
+          "domain": "explorer",
+          "category": "behavior",
+          "stateReads": [
+            "threadExplorerTree"
+          ],
+          "stateWrites": []
+        },
+        {
           "name": "getThreadExplorerPostCardDisplayModel",
           "domain": "explorer",
-          "category": "adapter",
+          "category": "behavior",
           "stateReads": [],
           "stateWrites": []
         },
@@ -1819,9 +1852,14 @@
           "category": "behavior",
           "stateReads": [
             "postEditCheckDialog",
+            "postEditCheckResult",
+            "postEditCheckStatus",
+            "postEditCheckSubmitButton",
             "postEditCheckUrlInput"
           ],
           "stateWrites": [
+            "postEditCheckResult",
+            "postEditCheckStatus",
             "postEditCheckUrlInput"
           ]
         },
@@ -2161,6 +2199,7 @@
           "domain": "explorer",
           "category": "behavior",
           "stateReads": [
+            "threadExplorerActorFocusActor",
             "threadExplorerController",
             "threadExplorerViewState"
           ],
@@ -2556,8 +2595,11 @@
         {
           "name": "closeThreadExplorerActorFocus",
           "domain": "explorer",
-          "category": "adapter",
-          "stateReads": [],
+          "category": "behavior",
+          "stateReads": [
+            "threadExplorerActorFocusActor",
+            "threadExplorerItems"
+          ],
           "stateWrites": []
         },
         {
@@ -2621,7 +2663,9 @@
           "name": "hydrateThreadExplorerCardContent",
           "domain": "explorer",
           "category": "behavior",
-          "stateReads": [],
+          "stateReads": [
+            "bindOwnerMenu"
+          ],
           "stateWrites": []
         },
         {
@@ -2918,7 +2962,9 @@
           "category": "adapter",
           "stateReads": [
             "authAccount",
+            "ownFocusPreference",
             "threadExplorerAccountMode",
+            "threadExplorerActorFocusActor",
             "threadExplorerCollapsedUris",
             "threadExplorerCursor",
             "threadExplorerHasMore",
@@ -3544,8 +3590,10 @@
         {
           "name": "handleThreadExplorerRefreshClick",
           "domain": "explorer",
-          "category": "adapter",
-          "stateReads": [],
+          "category": "behavior",
+          "stateReads": [
+            "threadExplorerActorFocusActor"
+          ],
           "stateWrites": []
         },
         {
@@ -5277,6 +5325,7 @@
           "category": "adapter",
           "stateReads": [
             "activeSegments",
+            "composerInlineLinks",
             "currentComposedText",
             "segmentImages",
             "segmentLinkCards"
@@ -5938,10 +5987,117 @@
             "publishResultDialog",
             "publishResultLink",
             "publishResultRateLimitNote",
+            "publishResultSectionTemplate",
+            "publishResultSections",
             "publishResultText",
             "publishResultThreadExplorerButton"
           ],
           "stateWrites": []
+        },
+        {
+          "name": "updatePublishedSectionEditWindows",
+          "domain": "composer",
+          "category": "behavior",
+          "stateReads": [
+            "publishResultSections"
+          ],
+          "stateWrites": []
+        },
+        {
+          "name": "startPublishedSectionEditWindowUpdates",
+          "domain": "composer",
+          "category": "behavior",
+          "stateReads": [
+            "publishedSectionEditWindowTimer"
+          ],
+          "stateWrites": [
+            "publishedSectionEditWindowTimer"
+          ]
+        },
+        {
+          "name": "stopPublishedSectionEditWindowUpdates",
+          "domain": "composer",
+          "category": "behavior",
+          "stateReads": [
+            "publishedSectionEditWindowTimer"
+          ],
+          "stateWrites": [
+            "publishedSectionEditWindowTimer"
+          ]
+        },
+        {
+          "name": "handlePublishedSectionEditClick",
+          "domain": "composer",
+          "category": "behavior",
+          "stateReads": [],
+          "stateWrites": []
+        },
+        {
+          "name": "openPublishedEditor",
+          "domain": "composer",
+          "category": "behavior",
+          "stateReads": [
+            "publishedPostEditAltList",
+            "publishedPostEditAltTemplate",
+            "publishedPostEditDialog",
+            "publishedPostEditSaveButton",
+            "publishedPostEditStatus",
+            "publishedPostEditText"
+          ],
+          "stateWrites": [
+            "activePublishedSectionEdit",
+            "publishedPostEditAltList",
+            "publishedPostEditSaveButton",
+            "publishedPostEditStatus",
+            "publishedPostEditText"
+          ]
+        },
+        {
+          "name": "renderPublishedPostEditLinks",
+          "domain": "archive",
+          "category": "behavior",
+          "stateReads": [
+            "activePublishedSectionEdit",
+            "publishedPostEditLinkList",
+            "publishedPostEditLinkTemplate"
+          ],
+          "stateWrites": [
+            "publishedPostEditLinkList"
+          ]
+        },
+        {
+          "name": "handlePublishedPostEditInput",
+          "domain": "archive",
+          "category": "behavior",
+          "stateReads": [
+            "activePublishedSectionEdit",
+            "publishedPostEditText"
+          ],
+          "stateWrites": [
+            "activePublishedSectionEdit"
+          ]
+        },
+        {
+          "name": "savePublishedSectionEdit",
+          "domain": "composer",
+          "category": "behavior",
+          "stateReads": [
+            "activePublishedSectionEdit",
+            "postingHistory",
+            "publishedPostEditAltList",
+            "publishedPostEditDialog",
+            "publishedPostEditSaveButton",
+            "publishedPostEditStatus",
+            "publishedPostEditText",
+            "threadExplorerActorFocusItems",
+            "threadExplorerItems",
+            "threadExplorerTree"
+          ],
+          "stateWrites": [
+            "postingHistory",
+            "publishedPostEditSaveButton",
+            "publishedPostEditStatus"
+          ]
         },
         {
           "name": "formatHistoryTimestamp",
@@ -6420,8 +6576,8 @@
       ]
     },
     "sw.js": {
-      "sourceSha256": "94c33a58fab79be59b62cc5d8799675cb93b6bec08732bf4c97e3030ac8b8360",
-      "functionCount": 112,
+      "sourceSha256": "688fb4b2d7d144dbaee8578d65ee2856011e54fb625a95731bc42de44df8a01c",
+      "functionCount": 114,
       "unresolvedBindings": [],
       "domains": {
         "core": {
@@ -6432,8 +6588,8 @@
           "stateWriters": 11
         },
         "composer": {
-          "total": 11,
-          "adapters": 9,
+          "total": 13,
+          "adapters": 11,
           "composition": 2,
           "behavior": 0,
           "stateWriters": 2
@@ -7451,6 +7607,20 @@
         {
           "name": "publishThread",
           "domain": "core",
+          "category": "adapter",
+          "stateReads": [],
+          "stateWrites": []
+        },
+        {
+          "name": "loadPublishedPostForEdit",
+          "domain": "composer",
+          "category": "adapter",
+          "stateReads": [],
+          "stateWrites": []
+        },
+        {
+          "name": "editPublishedPost",
+          "domain": "composer",
           "category": "adapter",
           "stateReads": [],
           "stateWrites": []

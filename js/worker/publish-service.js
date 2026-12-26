@@ -247,6 +247,10 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
     return {
       uri: updated.uri,
       cid: String(updated.cid).trim(),
+      previousCid: snapshot.cid,
+      text: record.text,
+      facets: record.facets || [],
+      imageAltTexts: readImageAltTexts(record.embed),
       createdAt: String(record.createdAt || ""),
       editedAt: now(),
     };
@@ -263,7 +267,7 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
     if (editedAt) {
       throw new Error(messages.editPostAlreadyUsed);
     }
-    const parsed = parseAtUri(uri);
+    const parsed = parseAtUriParts(uri);
     if (!parsed || parsed.collection !== "app.bsky.feed.post" || !expectedCid) {
       throw new Error(messages.editPostReferenceMissing);
     }
@@ -271,7 +275,11 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
     const activeDids = new Set([auth.did, auth.session?.did].map((did) => String(did || "").trim()).filter(Boolean));
     const activeHandles = new Set([auth.handle, auth.session?.handle]
       .map((handle) => String(handle || "").trim().toLowerCase()).filter(Boolean));
-    let postOwnerDid = parsed.repo;
+    let postRepo = String(parsed.repo || parsed.did || "").trim();
+    if (!postRepo) {
+      throw new Error(messages.editPostReferenceMissing);
+    }
+    let postOwnerDid = postRepo;
     if (!postOwnerDid.startsWith("did:")) {
       if (activeHandles.has(postOwnerDid.toLowerCase())) {
         postOwnerDid = String(auth.did || auth.session?.did || "").trim();
@@ -286,7 +294,7 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
       base: xrpcBaseForService(auth.pdsUrl || auth.service),
     };
     const current = await bskyGet("com.atproto.repo.getRecord", {
-      repo: parsed.repo,
+      repo: postRepo,
       collection: parsed.collection,
       rkey: parsed.rkey,
     }, requestOptions);
@@ -294,6 +302,9 @@ globalThis.createThreadlinePublishService = function createThreadlinePublishServ
     const cid = String(current?.cid || "").trim();
     if (current?.uri !== uri || !cid || cid !== expectedCid || record?.$type !== "app.bsky.feed.post") {
       throw new Error(messages.editPostChangedElsewhere);
+    }
+    if (record.updatedAt && typeof record.originalText === "string") {
+      throw new Error(messages.editPostAlreadyUsed);
     }
     const createdTimestamp = Date.parse(String(record.createdAt || ""));
     const currentTimestamp = Date.parse(now());

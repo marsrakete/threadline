@@ -1188,6 +1188,158 @@ export function createThreadExplorerCardInteractionController(dependencies = {})
   };
 }
 
+const recentExplorerEdits = new Map();
+
+/** Reconciles stale feed and thread responses with confirmed edits during the edit window.
+ * @param {Array<object|null>} nodes - Feed entries or thread roots.
+ * @param {object} [result] - Confirmed update with previous and current CID.
+ * @returns {void} Updates only matching records in place.
+ */
+export function reconcileExplorerEdits(nodes, result) {
+  if (result?.uri && result.previousCid && result.cid) {
+    recentExplorerEdits.set(result.uri, result);
+    setTimeout(() => {
+      if (recentExplorerEdits.get(result.uri) === result) {
+        recentExplorerEdits.delete(result.uri);
+      }
+    }, 300000);
+  }
+  if (!recentExplorerEdits.size) { return; }
+  const pending = [...nodes];
+  while (pending.length) {
+    const node = pending.pop();
+    if (node?.replies?.length) { pending.push(...node.replies); }
+    const post = node?.post;
+    const edit = recentExplorerEdits.get(post?.uri);
+    if (!edit || (post.cid !== edit.previousCid && post.cid !== edit.cid)) { continue; }
+    if (post.cid === edit.previousCid) {
+      post.cid = edit.cid;
+      post.text = edit.text;
+      post.facets = edit.facets;
+      for (const [index, image] of (post.images || []).entries()) {
+        if (typeof edit.imageAltTexts?.[index] === "string") {
+          image.alt = edit.imageAltTexts[index];
+        }
+      }
+    }
+    if (!post.editedAt) { post.editedAt = edit.editedAt; }
+  }
+}
+
+/** Connects the shared owner dialog to explorer cards.
+ * @param {object} options - Dialog, account, editor, worker and refresh adapters.
+ * @returns {Function} Binds one card to the menu.
+ */
+export function createOwnerMenu({ dialog, account, edit, request, refresh, t }) {
+  const choices = dialog.querySelector(".own-choices");
+  const fields = dialog.querySelector("fieldset");
+  const status = dialog.querySelector("p");
+  const preview = dialog.querySelector("pre");
+  const apply = dialog.querySelector('[data-own="apply"]');
+  const editButton = dialog.querySelector('[data-own="edit"]');
+  const everyone = fields.querySelector("[name=everyone]");
+  const quotes = fields.querySelector("[name=quotes]");
+  const groups = Array.from(fields.querySelectorAll('input[name$="Rule"]'));
+  let current;
+  let timer;
+  /** Updates reply group availability. @returns {void} */
+  function sync() {
+    for (const group of groups) { group.disabled = everyone.checked; }
+  }
+  everyone.onchange = sync;
+  /** Updates only the open menu. @returns {void} */
+  function tick() {
+    const post = current.post;
+    const left = Math.ceil((Date.parse(post.createdAt) + 300000 - Date.now()) / 1000);
+    editButton.hidden = Boolean(post.editInfo?.isEdited || post.editedAt || !(left > 0 && left <= 300));
+    if (editButton.hidden) { clearInterval(timer); return; }
+    editButton.querySelector("time").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+  }
+  dialog.onclose = () => { clearInterval(timer); current = null; };
+  dialog.onclick = async event => {
+    const action = event.target.closest("[data-own]")?.dataset.own;
+    const state = current;
+    if (!action || !state) { return; }
+    if (action === "cancel") { dialog.close(); return; }
+    if (action === "edit") {
+      tick();
+      if (!editButton.hidden) { dialog.close(); await edit(state.post, state.button); }
+      return;
+    }
+    clearInterval(timer);
+    choices.hidden = true;
+    apply.hidden = true;
+    status.textContent = t("own_wait");
+    const { uri, cid } = state.post;
+    try {
+      if (action === "apply") {
+        fields.disabled = true;
+        const result = await request("MANAGE_OWN_POST", { uri, cid, action: state.action, revision: state.revision,
+          apply: true, everyone: everyone.checked, quotes: quotes.checked,
+          allow: groups.filter(group => group.checked).map(group => group.name) }, { timeoutMs: 120000 });
+        const deleted = ["thread", "remove"].includes(state.action);
+        if (deleted) { refresh(state.post, result.deletedUris); }
+        if (current !== state) { return; }
+        if (deleted) { dialog.close(); return; }
+        fields.hidden = true;
+        preview.textContent = "";
+        status.textContent = t("own_done");
+        return;
+      }
+      state.action = action;
+      dialog.querySelector("h2").textContent = t("own_" + action);
+      const data = await request("MANAGE_OWN_POST", { uri, cid, action }, { timeoutMs: 120000 });
+      if (current !== state || !dialog.open) { return; }
+      state.revision = data.revision;
+      status.textContent = "";
+      apply.textContent = t("own_save");
+      if (action === "rules") {
+        fields.hidden = false;
+        everyone.checked = data.allow === null;
+        quotes.checked = data.quotes;
+        for (const group of groups) { group.checked = Boolean(data.allow?.includes(group.name)); }
+        sync();
+      } else {
+        preview.textContent = data.texts.map((text, index) => (index + 1) + ". " + text).join("\n\n");
+        status.textContent = data.texts.length + " · " + t("own_warning");
+        apply.textContent = t("own_confirm");
+        if (action === "pin") {
+          status.textContent = t("own_replace");
+          apply.textContent = t("own_pin");
+        }
+      }
+      apply.hidden = false;
+    } catch (error) {
+      if (current === state) { status.textContent = error.message; }
+    }
+  };
+  /** Enables actions for an owned post. @param {HTMLElement} card - Explorer card.
+   * @param {object} post - Loaded post. @returns {void} */
+  return function bind(card, post) {
+    const button = card.querySelector(".own-trigger");
+    if (!button || !post?.cid || !account() || post.author?.did !== account()) { return; }
+    button.hidden = false;
+    button.setAttribute("aria-label", t("own_menu"));
+    button.onclick = event => {
+      event.stopPropagation();
+      if (post.author.did !== account()) { return; }
+      current = { post, button };
+      dialog.querySelector("h2").textContent = t("own_menu");
+      fields.hidden = true;
+      fields.disabled = false;
+      choices.hidden = false;
+      apply.hidden = true;
+      preview.textContent = "";
+      status.textContent = "";
+      dialog.querySelector('[data-own="thread"]').hidden = Boolean(post.reply || post.rootUri !== post.uri);
+      timer = setInterval(tick, 1000);
+      tick();
+      dialog.showModal();
+    };
+  };
+}
+
+
 /**
  * Creates the controller that renders reusable Thread Explorer card presentation.
  * @param {object} dependencies - App-specific formatting, models, and event handlers.

@@ -104,7 +104,7 @@ globalThis.createThreadlineTransportService = function createThreadlineTransport
       throw createServiceWorkerError(
         data.message || data.error || messages.requestFailed.replace("{status}", String(response.status)),
         code,
-        { status: response.status, retryAfterMs, rateLimit },
+        { status: response.status, retryAfterMs, rateLimit, xrpcError: data.error },
       );
     }
 

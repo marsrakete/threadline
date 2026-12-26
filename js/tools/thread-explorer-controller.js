@@ -1253,6 +1253,7 @@ export function createThreadExplorerAccountContext(state, elements, models, acti
     }
     state.actorFocusActor = { ...actor };
     state.actorFocusMode = normalizeThreadExplorerActorFocusModeFromTools(state.actorFocusMode);
+    actions.rememberFocus?.();
     state.actorFocusItems = [];
     state.actorFocusCursor = "";
     state.actorFocusHasMore = false;
@@ -1270,6 +1271,7 @@ export function createThreadExplorerAccountContext(state, elements, models, acti
     invalidate();
     const shouldRestoreOwnContext = isThreadExplorerForeignActorFocusMode();
     state.actorFocusActor = null;
+    actions.rememberFocus?.();
     state.actorFocusItems = [];
     state.actorFocusCursor = "";
     state.actorFocusHasMore = false;
@@ -1311,6 +1313,7 @@ export function createThreadExplorerAccountContext(state, elements, models, acti
     const nextForeignMode = isThreadExplorerForeignAccountMode();
     if (nextForeignMode) {
       state.actorFocusActor = createThreadExplorerActorStub(state.accountActor);
+      actions.rememberFocus?.();
       state.actorFocusMode = normalizeThreadExplorerActorFocusModeFromTools(state.accountMode);
       state.actorFocusItems = [];
       state.actorFocusCursor = "";
@@ -1362,15 +1365,16 @@ export function createThreadExplorerAccountContext(state, elements, models, acti
     applyThreadExplorerAccountInput({ loadFeed: true });
   }
 
-  /** Opens the active account's newest original posts in Actor-Fokus. @returns {void} Starts the author feed load. */
-  function loadOwnPosts() {
+  /** Opens the active account's original posts.
+   * @param {string} mode - Saved account filter. @returns {void} Starts the author feed load. */
+  function loadOwnPosts(mode = "posts") {
     const did = state.authAccountDid;
     const handle = getThreadExplorerOwnActor();
     if (!did || !handle) { return; }
     state.accountActor = handle;
     state.accountError = "";
     state.accountMode = "posts";
-    state.actorFocusMode = "posts";
+    state.actorFocusMode = normalizeThreadExplorerActorFocusModeFromTools(mode);
     state.accountActorBeforeFocus = "";
     state.accountModeBeforeFocus = "posts";
     if (elements.account) { elements.account.value = handle; }

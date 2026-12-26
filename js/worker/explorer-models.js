@@ -170,7 +170,7 @@ globalThis.createThreadlineExplorerModels = function createThreadlineExplorerMod
     return {
       uri: String(record.uri || "").trim(),
       cid: String(record.cid || "").trim(),
-      text: String(value.text || "").trim(),
+      text: String(value.text || ""),
       createdAt: String(value.createdAt || record.indexedAt || "").trim(),
       indexedAt: String(record.indexedAt || "").trim(),
       author: normalizeThreadExplorerActor(record.author || {}),
@@ -223,7 +223,7 @@ globalThis.createThreadlineExplorerModels = function createThreadlineExplorerMod
       cid: String(postView.cid || "").trim(),
       rootUri: String(record.reply?.root?.uri || postView.uri || "").trim(),
       reply: record?.reply || null,
-      text: String(record.text || "").trim(),
+      text: String(record.text || ""),
       createdAt: String(record.createdAt || postView.indexedAt || "").trim(),
       indexedAt: String(postView.indexedAt || "").trim(),
       editedAt: String(postView.editedAt || "").trim(),

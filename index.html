@@ -831,6 +831,7 @@
                     </button>
                     <div class="thread-explorer-post-head-buttons">
                       <a class="thread-explorer-view-link" target="_blank" rel="noreferrer noopener" data-i18n-title="threadExplorerViewInBskyButton" title="Post öffnen">↗</a>
+                      <button type="button" class="own-trigger" hidden aria-haspopup="dialog" data-i18n-title="own_menu">•••</button>
                       <button type="button" class="thread-explorer-node-toggle" aria-label="Antworten einklappen">-</button>
                     </div>
                   </header>
@@ -1783,6 +1784,30 @@
       </li>
     </template>
 
+    <dialog id="own-actions" class="settings-dialog" aria-labelledby="own-title">
+      <section class="settings-sheet">
+        <h2 id="own-title" data-i18n="own_menu"></h2>
+        <div class="own-choices">
+          <button type="button" class="ghost-button" data-own="edit"><span data-i18n="own_edit"></span><time></time></button>
+          <button type="button" class="ghost-button" data-own="pin"><span data-i18n="own_pin"></span></button>
+          <button type="button" class="ghost-button" data-own="rules"><span data-i18n="own_rules"></span></button>
+          <button type="button" class="ghost-button" data-own="remove"><span data-i18n="own_remove"></span></button>
+          <button type="button" class="ghost-button" data-own="thread"><span data-i18n="own_thread"></span></button>
+        </div>
+        <fieldset hidden>
+          <label><input type="checkbox" name="everyone"> <span data-i18n="own_everyone"></span></label>
+          <label><input type="checkbox" name="followerRule"> <span data-i18n="own_followerRule"></span></label>
+          <label><input type="checkbox" name="followingRule"> <span data-i18n="own_followingRule"></span></label>
+          <label><input type="checkbox" name="mentionRule"> <span data-i18n="own_mentionRule"></span></label>
+          <label><input type="checkbox" name="quotes"> <span data-i18n="own_quotes"></span></label>
+          <small data-i18n="own_restricted"></small>
+        </fieldset>
+        <p role="status"></p>
+        <pre></pre>
+        <button type="button" class="ghost-button" data-own="cancel" data-i18n="own_cancel"></button>
+        <button type="button" data-own="apply" hidden></button>
+      </section>
+    </dialog>
     <dialog id="published-post-edit-dialog" class="settings-dialog">
       <form method="dialog" class="settings-sheet published-post-edit-sheet">
         <div class="section-heading settings-heading">

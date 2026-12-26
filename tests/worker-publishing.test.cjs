@@ -7,7 +7,7 @@ function fixture(){const f=archiveModelsFixture(),calls=[],progress=[],data={pos
  const request=async(endpoint,settings)=>{const body=JSON.parse(settings.body);calls.push(["request",endpoint,settings,body]);if(body.collection==="app.bsky.feed.post"){data.posts++;if(data.posts===data.failAt){const error=Error("post failed");error.details={status:429,retryAfterMs:100,rateLimit:{remaining:0}};throw error;}}else if(data.failGate&&body.collection==="app.bsky.feed.threadgate")throw Error("gate failed");const ref={uri:`at://did:own/${body.collection}/${data.posts||1}`,cid:"cid"+(data.posts||1)};if(settings.returnMeta)return {data:ref,meta:{rateLimit:{remaining:100-data.posts}}};return ref;};
  const interactionOptions={session:async()=>{calls.push(["session"]);return auth;},request,base:vm.runInContext("xrpcBaseForService",f.context),settings:vm.runInContext("normalizePostInteractionSettings",f.context),rkey:vm.runInContext("extractRecordKeyFromAtUri",f.context),rules:vm.runInContext("buildThreadGateAllowRules",f.context),parseUri:vm.runInContext("parseAtUriParts",f.context),now:()=>"2026-11-08T00:00:00.000Z",messages:f.context.ThreadlineAdapterMessages};
  const interactionFactory=f.context.createThreadlineInteractionService,interactions=interactionFactory(interactionOptions);
- const options={session:interactionOptions.session,languages:vm.runInContext("normalizePostLanguageTags",f.context),interaction:interactionOptions.settings,card:vm.runInContext("normalizeLinkCard",f.context),facets:async(text,account,cache)=>{calls.push(["facets",text,account,cache]);return {facets:undefined,unresolvedHandles:data.unresolved?["missing.test"]:[]};},upload:async(account,blob)=>{calls.push(["upload",blob]);return {ref:{$link:"blobcid"}};},gates:(...args)=>interactions.gates(...args),request,base:interactionOptions.base,webBase:()=>"https://bsky.app",blob:Blob,now:interactionOptions.now,maxImages:10,defaultService:"https://bsky.social",messages:f.context.ThreadlineAdapterMessages};const factory=f.context.createThreadlinePublishService;
+ const options={parseUri:interactionOptions.parseUri,get:async()=>{throw Error("unexpected read");},session:interactionOptions.session,languages:vm.runInContext("normalizePostLanguageTags",f.context),interaction:interactionOptions.settings,card:vm.runInContext("normalizeLinkCard",f.context),facets:async(text,account,cache)=>{calls.push(["facets",text,account,cache]);return {facets:undefined,unresolvedHandles:data.unresolved?["missing.test"]:[]};},upload:async(account,blob)=>{calls.push(["upload",blob]);return {ref:{$link:"blobcid"}};},gates:(...args)=>interactions.gates(...args),request,base:interactionOptions.base,webBase:()=>"https://bsky.app",blob:Blob,now:interactionOptions.now,maxImages:10,defaultService:"https://bsky.social",messages:f.context.ThreadlineAdapterMessages};const factory=f.context.createThreadlinePublishService;
  return {factory,service:factory(options),options,interactionFactory,interactions,interactionOptions,calls,progress,data,auth,notify:value=>progress.push(value)};}
 test("publishing/interaction factories validate adapters and limits",()=>{const f=fixture();for(const [factory,options]of [[f.factory,f.options],[f.interactionFactory,f.interactionOptions]]){assert.throws(()=>factory(),/require/);for(const key of Object.keys(options).filter(key=>typeof options[key]==="function"))assert.throws(()=>factory({...options,[key]:null}),/require/);}assert.throws(()=>f.factory({...f.options,maxImages:0}),/positive/);assert.equal(Object.isFrozen(f.service),true);assert.equal(Object.isFrozen(f.interactions),true);});
 test("like and unlike retain validation order, PDS transport and record payload",async()=>{const f=fixture();await assert.rejects(f.interactions.like({uri:"post"}),/URI oder CID/);assert.equal(f.calls.length,0);const liked=await f.interactions.like({uri:" post ",cid:" cid "});const create=f.calls[1];assert.equal(create[2].base,"https://pds.test/xrpc");assert.equal(create[2].headers.authorization,"Bearer fixture");assert.deepEqual(create[3].record.subject,{uri:"post",cid:"cid"});assert.equal(create[3].record.createdAt,f.options.now());const result=await f.interactions.unlike({likeUri:liked.uri});assert.equal(result.uri,liked.uri);assert.equal(f.calls.at(-1)[1],"com.atproto.repo.deleteRecord");assert.equal(f.calls.at(-1)[3].collection,"app.bsky.feed.like");});
@@ -77,3 +77,35 @@ test("publishing passes each explicit link to the rich-text builder and writes t
 test("unresolved mentions stop before uploads and writes",async()=>{const f=fixture();f.data.unresolved=true;await assert.rejects(f.service.publish({segments:["@missing.test"]}),/missing.test/);assert.equal(f.calls.some(c=>c[0]==="request"),false);});
 test("partial publish retains completed-post counts, rate/error details and no rollback",async()=>{const f=fixture();f.data.failAt=2;await assert.rejects(f.service.publish({segments:["one","two","three"]}),error=>{assert.deepEqual(plain(error.details),{code:"PARTIAL_PUBLISH",postedCount:1,totalCount:3,rateLimit:{remaining:0},retryAfterMs:100,status:429});return true;});assert.equal(f.calls.some(c=>c[1]==="com.atproto.repo.deleteRecord"),false);const g=fixture();g.data.failAt=1;await assert.rejects(g.service.publish({segments:["one"]}),error=>error.details.code!=="PARTIAL_PUBLISH");});
 test("gate failure retains existing completed-post accounting boundary",async()=>{const f=fixture();f.data.failGate=true;await assert.rejects(f.service.publish({segments:["one"],postInteraction:{replyMode:"nobody"}}),error=>error.message==="gate failed"&&!error.details);assert.equal(f.data.posts,1);});
+
+test("owner menu deletes only confirmed connected own posts at the reviewed revision", async () => {
+  const f = fixture();
+  const prefix = "at://did:own/app.bsky.feed.post/";
+  const uri = prefix + "root";
+  const root = { uri, cid: "cid", value: { $type: "app.bsky.feed.post", text: "root" } };
+  const writes = [];
+  const service = f.interactionFactory({
+    ...f.interactionOptions,
+    async get(endpoint) {
+      if (endpoint.endsWith("getLatestCommit")) { return { cid: "revision" }; }
+      if (endpoint.endsWith("getRecord")) { return root; }
+      return { records: [root, ...[uri, "at://did:other/app.bsky.feed.post/foreign"].map((parent, index) => ({
+        uri: prefix + index, value: { text: String(index), reply: { root: { uri }, parent: { uri: parent } } },
+      }))] };
+    },
+    async request(endpoint, options) {
+      assert.equal(endpoint, "com.atproto.repo.applyWrites");
+      writes.push(JSON.parse(options.body));
+    },
+  });
+  const input = { action: "thread", uri, cid: root.cid };
+  const preview = await service.manage(input);
+  assert.deepEqual(plain(preview.texts), ["root", "0"]);
+  await assert.rejects(service.manage({ ...input, apply: true, revision: "old" }), /geändert/);
+  await assert.rejects(service.manage({ ...input, uri: uri.replace("did:own", "did:other") }), /Kontos/);
+  assert.equal(writes.length, 0);
+  const result = await service.manage({ ...input, apply: true, revision: preview.revision });
+  assert.equal(writes[0].swapCommit, "revision");
+  assert.deepEqual(writes[0].writes.map(row => row.rkey), ["root", "0"]);
+  assert.deepEqual(plain(result.deletedUris), [uri, prefix + "0"]);
+});

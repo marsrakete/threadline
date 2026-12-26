@@ -640,6 +640,8 @@ async function handleMessage(message, port) {
       return resolveComposerMentions(message.payload);
     case "SEARCH_MENTION_ACTORS":
       return searchMentionActors(message.payload);
+    case "MANAGE_OWN_POST":
+      return getWorkerInteractionService().manage(message.payload);
     case "LIKE_POST":
       return likePost(message.payload);
     case "UNLIKE_POST":
@@ -1298,7 +1300,7 @@ function getWorkerInteractionService() {
   if (!workerInteractionService) {
     workerInteractionService = globalThis.createThreadlineInteractionService({
       session: ensureSession, request: bskyFetch, base: xrpcBaseForService, settings: normalizePostInteractionSettings,
-      rkey: extractRecordKeyFromAtUri, rules: buildThreadGateAllowRules, parseUri: parseAtUriParts,
+      get: bskyGet, rkey: extractRecordKeyFromAtUri, rules: buildThreadGateAllowRules, parseUri: parseAtUriParts,
       now: () => new Date().toISOString(), messages: globalThis.ThreadlineAdapterMessages,
     });
   }

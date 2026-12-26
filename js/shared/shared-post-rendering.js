@@ -473,7 +473,8 @@ function buildQuoteCardDisplayModel(quote = {}, options = {}) {
     ? options.buildExternalCardDisplay
     : ((externalCard) => buildExternalCardDisplayModel(externalCard));
   const authorFields = getAuthorFields(quote.author || {}, fallbackAuthorLabel);
-  const visibleText = String(quote?.text || "").trim();
+  let visibleText = String(quote?.text || "");
+  if (!options.preservePostText) { visibleText = visibleText.trim(); }
   const imagePreviewEntries = buildQuoteImagePreviewEntries(quote);
   const images = Array.isArray(quote?.images) ? quote.images : [];
 
@@ -547,7 +548,10 @@ function buildPostCardDisplayModel(post = {}, options = {}) {
     }));
   const interactiveMetricTypes = Array.isArray(options.interactiveMetricTypes) ? options.interactiveMetricTypes : [];
   const authorFields = getAuthorFields(post.author || {}, fallbackAuthorLabel);
-  const visibleText = String(buildDisplayTextCallback(post, options) || "").trim();
+  let visibleText = String(post?.text || "");
+  if (!options.preservePostText) {
+    visibleText = String(buildDisplayTextCallback(post, options) || "").trim();
+  }
 
   return {
     uri,
