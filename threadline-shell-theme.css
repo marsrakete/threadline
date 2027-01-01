@@ -201,6 +201,100 @@ body.theme-dark textarea {
   border-color: var(--line);
 }
 
+/* Match the follower explorer's compact control scale and supporting copy. */
+body:not(.ui-density-compact) button:not(.help-trigger):not(.sidebar-toggle-button):not(.icon-button):not(.hashtag-chip) {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) .ghost-button {
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+body:not(.ui-density-compact) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+body:not(.ui-density-compact) select {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) textarea {
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.48;
+}
+
+body:not(.ui-density-compact) label,
+body:not(.ui-density-compact) .composer-label {
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) .section-note,
+body:not(.ui-density-compact) .settings-note,
+body:not(.ui-density-compact) .archive-launch-note,
+body:not(.ui-density-compact) .workspace-chip-note,
+body:not(.ui-density-compact) .account-hub-note,
+body:not(.ui-density-compact) .composer-note,
+body:not(.ui-density-compact) .field-hint,
+body:not(.ui-density-compact) .tips-text,
+body:not(.ui-density-compact) .archive-preview-meta,
+body:not(.ui-density-compact) .archive-summary-label,
+body:not(.ui-density-compact) .thread-explorer-post-meta {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body:not(.ui-density-compact) .composer-language-summary,
+body:not(.ui-density-compact) .composer-meta {
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+body:not(.ui-density-compact) .hashtag-form {
+  gap: 8px;
+}
+
+body:not(.ui-density-compact) .hashtag-placement-label {
+  gap: 5px;
+  margin-top: 12px;
+}
+
+body:not(.ui-density-compact) .search-config-card,
+body:not(.ui-density-compact) .search-results-card {
+  padding: 16px;
+}
+
+body:not(.ui-density-compact) .search-workspace .search-config-card,
+body:not(.ui-density-compact) .search-workspace .search-results-card {
+  padding: 16px;
+}
+
+body:not(.ui-density-compact) .section-note:empty,
+body:not(.ui-density-compact) .settings-note:empty,
+body:not(.ui-density-compact) .archive-launch-note:empty,
+body:not(.ui-density-compact) .composer-language-summary:empty {
+  display: none;
+}
+
 body:not(.ui-density-compact) .login-form,
 body:not(.ui-density-compact) .status-panel,
 body:not(.ui-density-compact) .archive-launch-panel,
@@ -525,6 +619,28 @@ body.theme-dark:not(.ui-density-compact) .hashtag-chip {
     margin: -14px -14px 16px;
     padding: 14px;
     border-radius: 14px 14px 0 0;
+  }
+
+  .composer-section-heading .toggle-stack,
+  .composer-section-heading .toggle-stack .help-heading {
+    width: 100%;
+  }
+
+  .composer-section-heading .toggle-stack .help-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .composer-section-heading .composer-language-button {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    white-space: normal;
+  }
+
+  .composer-section-heading .toggle-stack .help-trigger {
+    justify-self: end;
   }
 }
 
