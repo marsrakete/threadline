@@ -265,8 +265,8 @@ body:not(.ui-density-compact) .thread-explorer-post-meta {
 
 body:not(.ui-density-compact) .composer-language-summary,
 body:not(.ui-density-compact) .composer-meta {
-  font-size: 11px;
-  line-height: 1.48;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 body:not(.ui-density-compact) .hashtag-form {
@@ -476,6 +476,146 @@ body.theme-dark:not(.ui-density-compact) .hashtag-chip {
   color: var(--text);
 }
 
+/* Shared type and control scale for the main app and its workspaces. */
+body:not(.ui-density-compact) button:not(.help-trigger):not(.icon-button):not(.hashtag-chip) {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) .sidebar-toggle-button {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
+body:not(.ui-density-compact) .help-trigger {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+body:not(.ui-density-compact) .icon-button {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+body:not(.ui-density-compact) .hashtag-chip {
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 6px 10px;
+  line-height: 1.2;
+}
+
+body:not(.ui-density-compact) .hashtag-chip--size-1 { font-size: 12px; }
+body:not(.ui-density-compact) .hashtag-chip--size-2 { font-size: 13px; }
+body:not(.ui-density-compact) .hashtag-chip--size-3 { font-size: 14px; }
+body:not(.ui-density-compact) .hashtag-chip--size-4 { font-size: 15px; }
+
+body:not(.ui-density-compact) .composer-inline-link-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+body:not(.ui-density-compact) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+body:not(.ui-density-compact) select {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) textarea {
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+body:not(.ui-density-compact) label,
+body:not(.ui-density-compact) .composer-label {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) .eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.16em;
+}
+
+body:not(.ui-density-compact) .intro,
+body:not(.ui-density-compact) .support-note {
+  font-size: 15px;
+  line-height: 1.48;
+}
+
+body:not(.ui-density-compact) .section-note,
+body:not(.ui-density-compact) .settings-note,
+body:not(.ui-density-compact) .archive-launch-note,
+body:not(.ui-density-compact) .workspace-chip-note,
+body:not(.ui-density-compact) .account-hub-note,
+body:not(.ui-density-compact) .composer-note,
+body:not(.ui-density-compact) .composer-language-summary,
+body:not(.ui-density-compact) .composer-meta,
+body:not(.ui-density-compact) .field-hint,
+body:not(.ui-density-compact) .tips-text,
+body:not(.ui-density-compact) .archive-preview-meta,
+body:not(.ui-density-compact) .archive-summary-label,
+body:not(.ui-density-compact) .thread-explorer-post-meta {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body:not(.ui-density-compact) #character-count,
+body:not(.ui-density-compact) #segment-summary,
+body:not(.ui-density-compact) .legal-copyright {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+body:not(.ui-density-compact) #source-text {
+  min-height: 260px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
 @media (min-width: 981px) {
   .app-shell {
     height: 100dvh;
@@ -652,4 +792,26 @@ body.theme-dark:not(.ui-density-compact) .hashtag-chip {
     padding: 5px;
     border-radius: 3px;
   }
+}
+
+/* Apply the shared scale after component-specific legacy rules. */
+body:not(.ui-density-compact) #sidebar-toggle-button {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+body:not(.ui-density-compact) #post-languages-summary {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body:not(.ui-density-compact) .editor-pane #source-text {
+  min-height: 260px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.5;
 }

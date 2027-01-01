@@ -1,3 +1,4 @@
+// Keep this script revisioned with app assets so clients check changed imported version metadata.
 importScripts("./version.js");
 
 const APP_VERSION = String(globalThis.APP_VERSION_INFO?.cacheVersion || "v0").trim();
