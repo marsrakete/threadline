@@ -21,8 +21,9 @@ function loadModules(files, globals = {}) {
 test("TID decoding, elapsed duration and sort keep missing timestamps last", () => {
   const { ThreadlineFollowerModel: model } = loadModules(["followers/follower-model.js"]);
   const time = model.timestampFromTid("3n62eeyniex2q");
-  assert.ok(Number.isFinite(time));
+  assert.equal(new Date(time).toISOString(), "2027-01-01T14:02:08.098Z");
   assert.equal(model.timestampFromTid("not-a-tid"), null);
+  assert.equal(model.timestampFromTid("z123456789012"), null);
   assert.equal(model.elapsedDays(time, time + 4 * 86400000), 4);
   const ordered = model.sortFollowers([{ did: "unknown" }, { did: "old", followDays: 42 }, { did: "new", followDays: 3 }], "followDays", "desc");
   assert.deepEqual(Array.from(ordered, (entry) => entry.did), ["old", "new", "unknown"]);

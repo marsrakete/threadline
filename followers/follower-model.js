@@ -9,13 +9,16 @@ globalThis.ThreadlineFollowerModel = (() => {
    */
   function timestampFromTid(rkey) {
     if (typeof rkey !== "string" || rkey.length !== 13) { return null; }
+    if (TID_ALPHABET.indexOf(rkey[0]) > 15) { return null; }
     let value = 0n;
-    for (const character of rkey.slice(0, 10)) {
+    for (const character of rkey) {
       const digit = TID_ALPHABET.indexOf(character);
       if (digit < 0) { return null; }
       value = (value << 5n) | BigInt(digit);
     }
-    const milliseconds = Number(value / 1000n);
+    // TIDs pack 53 microsecond timestamp bits above a 10-bit clock ID.
+    const timestampMicroseconds = value >> 10n;
+    const milliseconds = Number(timestampMicroseconds / 1000n);
     return Number.isFinite(milliseconds) && milliseconds > 0 ? milliseconds : null;
   }
 
