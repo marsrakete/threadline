@@ -30,7 +30,10 @@
         <form id="lookup-form" class="lookup-form">
           <label for="handle-input" data-i18n="handleLabel">Handle oder DID</label>
           <div class="lookup-controls">
-            <input id="handle-input" name="handle" type="text" autocomplete="off" spellcheck="false" placeholder="name.bsky.social" aria-describedby="privacy-note">
+            <div class="lookup-input-wrap">
+              <input id="handle-input" name="handle" type="text" autocomplete="off" spellcheck="false" placeholder="name.bsky.social" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="handle-suggestions" aria-describedby="privacy-note">
+              <div id="handle-suggestions" class="account-suggestions" role="listbox" hidden></div>
+            </div>
             <button id="load-button" class="primary-button" type="submit" data-i18n="load">Follower laden</button>
           </div>
           <p id="privacy-note" class="subtle-note" data-i18n="privacy">Nur öffentliche Daten. Keine Anmeldung, Tokens oder zusätzlichen Analysedienste.</p>
@@ -92,6 +95,7 @@
     </main>
     <script src="follower-model.js"></script>
     <script src="follower-data-service.js"></script>
+    <script src="follower-account-search.js"></script>
     <script src="follower-translations.js"></script>
     <script src="follower-app.js"></script>
   </body>

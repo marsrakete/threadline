@@ -16,7 +16,7 @@
   };
   const el = (id) => document.getElementById(id);
   const controls = {
-    form: el("lookup-form"), handle: el("handle-input"), load: el("load-button"), panel: el("run-panel"), runTitle: el("run-title"), runCount: el("run-count"), progress: el("run-progress"), runDetail: el("run-detail"), cancel: el("cancel-button"),
+    form: el("lookup-form"), handle: el("handle-input"), suggestions: el("handle-suggestions"), load: el("load-button"), panel: el("run-panel"), runTitle: el("run-title"), runCount: el("run-count"), progress: el("run-progress"), runDetail: el("run-detail"), cancel: el("cancel-button"),
     overview: el("overview"), subjectName: el("subject-name"), subjectHandle: el("subject-handle"), subjectLink: el("subject-link"), stats: el("stats-strip"), integrity: el("integrity-note"), charts: el("charts"),
     body: el("table-body"), head: el("table-head"), empty: el("empty-state"), summary: el("table-summary"), pageStatus: el("page-status"), previous: el("previous-page"), next: el("next-page"),
     relation: el("relation-filter"), search: el("search-input"), followFrom: el("follow-from"), followTo: el("follow-to"), minFollow: el("min-follow-days"), minAccount: el("min-account-days"), minFollowers: el("min-followers"), minPosts: el("min-posts"), activeDays: el("active-days"), pds: el("pds-filter"), columns: el("column-options"),
@@ -29,6 +29,49 @@
     { key: "activityAt", label: "columnActivity", default: false }, { key: "pds", label: "columnPds", default: false },
   ];
   const visibleColumns = new Set(columns.filter((column) => column.default).map((column) => column.key));
+
+  /** Renders safe, keyboard-selectable account suggestions.
+   * @param {object[]} actors - Public actor results.
+   * @param {number} activeIndex - Keyboard-highlighted result index.
+   * @param {(actor:object)=>void} select - Selection callback.
+   * @returns {void} No return value.
+   */
+  function renderAccountSuggestions(actors, activeIndex, select) {
+    controls.suggestions.replaceChildren();
+    controls.suggestions.hidden = actors.length === 0;
+    controls.suggestions.setAttribute("aria-label", t("accountSuggestionsLabel"));
+    actors.forEach((actor, index) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.className = "account-suggestion";
+      option.id = `follower-account-option-${index}`;
+      option.setAttribute("role", "option");
+      option.setAttribute("aria-selected", String(index === activeIndex));
+      const avatar = document.createElement("img");
+      avatar.className = "account-suggestion-avatar";
+      avatar.alt = "";
+      avatar.loading = "lazy";
+      avatar.referrerPolicy = "no-referrer";
+      if (actor.avatar) { avatar.src = actor.avatar; } else { avatar.hidden = true; }
+      const identity = document.createElement("span");
+      identity.className = "account-suggestion-identity";
+      const name = document.createElement("strong");
+      name.textContent = actor.displayName || actor.handle || actor.did || "";
+      const handle = document.createElement("span");
+      handle.textContent = actor.handle ? `@${actor.handle}` : String(actor.did || "");
+      identity.append(name, handle);
+      option.append(avatar, identity);
+      option.addEventListener("pointerdown", (event) => event.preventDefault());
+      option.addEventListener("click", () => select(actor));
+      controls.suggestions.append(option);
+    });
+  }
+
+  const accountSearch = globalThis.createFollowerAccountSearchController({
+    input: controls.handle,
+    search: (query, signal) => service.searchActors(query, signal),
+    render: renderAccountSuggestions,
+  });
 
   /** Returns the current language copy.
    * @param {string} key - Translation key.
@@ -46,6 +89,7 @@
   function applyTranslations() {
     document.documentElement.lang = state.language;
     document.querySelectorAll("[data-i18n]").forEach((node) => { node.textContent = t(node.dataset.i18n); });
+    controls.suggestions.setAttribute("aria-label", t("accountSuggestionsLabel"));
     controls.language.textContent = state.language === "de" ? "EN" : "DE";
     controls.theme.textContent = t("theme");
     render();
@@ -506,7 +550,10 @@
    */
   async function updateFilter() { state.page = 0; renderTable(); if (controls.activeDays.value || controls.pds.value) { await hydrateFilterData(); } render(); }
 
-  controls.form.addEventListener("submit", (event) => { event.preventDefault(); void load(controls.handle.value); });
+  controls.handle.addEventListener("input", () => accountSearch.onInput());
+  controls.handle.addEventListener("keydown", (event) => accountSearch.onKeydown(event));
+  controls.handle.addEventListener("blur", () => accountSearch.close());
+  controls.form.addEventListener("submit", (event) => { event.preventDefault(); accountSearch.close(); void load(controls.handle.value); });
   controls.cancel.addEventListener("click", () => state.controller?.abort());
   controls.refresh.addEventListener("click", () => { if (state.profile) { void load(state.profile.did, true); } });
   controls.cacheClear.addEventListener("click", () => { localStorage.removeItem(CACHE_KEY); state.cacheSavedAt = null; setProgress("done", 0, t("cacheCleared")); });

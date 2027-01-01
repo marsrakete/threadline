@@ -5,6 +5,7 @@
 Die Vorprüfung wurde am 1. Januar 2027 im Browser gegen reale öffentliche Daten ausgeführt. Als Testprofil diente `traumfaengerin.bsky.social` (1.275 Follower zum Abrufzeitpunkt).
 
 - `app.bsky.actor.getProfile`: ohne Anmeldung erfolgreich; Profil, Zähler und Account-Erstellungsdatum kamen zurück.
+- `app.bsky.actor.searchActorsTypeahead`: Die Handle-Eingabe nutzt öffentliche Typeahead-Vorschläge ohne Anmeldung, mit Debounce und Auswahl per Tastatur oder Klick.
 - `app.bsky.graph.getFollowers`: ohne Anmeldung erfolgreich; eine Seite enthielt 100 Profile und einen Cursor. Das Testprofil meldete 1.275 Follower, daher sind mindestens 13 Seiten nötig. Die Zahl ist eine Momentaufnahme, keine Garantie für dieselbe Vollständigkeit zu einem späteren Zeitpunkt.
 - `app.bsky.actor.getProfiles`: wird nach dem Laden der Follower in Gruppen von höchstens 25 DIDs abgefragt, damit detaillierte Profilwerte wie Follower-, Following- und Post-Zahlen für Filter und Details zur Verfügung stehen. Fehlerhafte Gruppen lassen andere Ergebnisse nutzbar; nicht geladene Werte bleiben unbekannt.
 - `app.bsky.graph.getRelationships`: ohne Anmeldung erfolgreich. Die Antwort für einen Test-Follower enthielt sowohl `following` als auch `followedBy` und damit beide öffentlichen Follow-Record-URIs. Die Anwendung fragt in Gruppen zu 30 DIDs und mit höchstens drei gleichzeitigen Anfragen ab.
