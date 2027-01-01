@@ -43,6 +43,7 @@ test("standalone follower explorer loads public data, expands details and switch
   await expect(page.getByText("Im Follow-Record bestätigt")).toBeVisible();
   await expect(page.getByRole("button", { name: "Details schließen" })).toBeVisible();
   await expect(page.locator("tbody tr.details-row")).toContainText("1. Nov. 2026");
+  await expect(page.locator("tbody tr.details-row")).toContainText("1. Dez. 2026");
   await page.locator("#language-toggle").click();
   expect(await page.locator("html").getAttribute("lang")).toBe("en");
   expect(errors).toEqual([]);

@@ -227,7 +227,7 @@ globalThis.createThreadlineFollowerDataService = function createThreadlineFollow
    * @returns {Promise<string>} ISO timestamp or empty string when unavailable.
    */
   async function latestActivity(actorDid, signal = null) {
-    const response = await get(API, "app.bsky.feed.getAuthorFeed", { actor: actorDid, limit: 1, filter: "posts_no_replies" }, signal);
+    const response = await get(API, "app.bsky.feed.getAuthorFeed", { actor: actorDid, limit: 10, filter: "posts_with_replies" }, signal);
     const post = response?.feed?.find((item) => item?.post?.author?.did === actorDid)?.post;
     return String(post?.record?.createdAt || post?.indexedAt || "");
   }

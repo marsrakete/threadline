@@ -99,3 +99,19 @@ test("detailed profile counts load in API-sized batches", async () => {
   assert.equal(result.profiles.get("did:plc:0").followersCount, 123);
   assert.equal(result.profiles.size, 26);
 });
+
+test("latest activity includes the actor's public replies and skips other authors", async () => {
+  let requestUrl;
+  const { createThreadlineFollowerDataService } = loadModules(["followers/follower-data-service.js"], {
+    fetch: async (url) => {
+      requestUrl = new URL(url);
+      return new Response(JSON.stringify({ feed: [
+        { post: { author: { did: "did:plc:other" }, record: { createdAt: "2026-12-02T00:00:00Z" } } },
+        { post: { author: { did: "did:plc:actor" }, record: { createdAt: "2026-12-01T00:00:00Z" } } },
+      ] }));
+    },
+  });
+  const activityAt = await createThreadlineFollowerDataService().latestActivity("did:plc:actor");
+  assert.equal(activityAt, "2026-12-01T00:00:00Z");
+  assert.equal(requestUrl.searchParams.get("filter"), "posts_with_replies");
+});
