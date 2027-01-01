@@ -65,7 +65,10 @@ function resolveProjectFile(pathname) {
  */
 function serveProjectFile(request, response) {
   const requestUrl = new URL(request.url, `http://${request.headers.host}`);
-  const filePath = resolveProjectFile(decodeURIComponent(requestUrl.pathname));
+  let filePath = resolveProjectFile(decodeURIComponent(requestUrl.pathname));
+  if (filePath && fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+    filePath = resolveProjectFile(`${decodeURIComponent(requestUrl.pathname).replace(/\/$/, "")}/index.html`);
+  }
   if (!filePath || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
     response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
     response.end("Not found");
