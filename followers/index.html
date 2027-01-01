@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://cdn.bsky.app; connect-src 'self' https://public.api.bsky.app https://plc.directory https:; object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#0d1321">
+    <meta name="description" content="Öffentliche Follower eines AT-Protocol-Accounts erkunden und analysieren.">
+    <link rel="stylesheet" href="follower-explorer.css">
+    <title>Threadline – Follower Explorer</title>
+  </head>
+  <body>
+    <main class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="../" aria-label="Threadline"><span class="brand-mark" aria-hidden="true">T</span><span>Threadline</span></a>
+        <div class="topbar-actions">
+          <a class="quiet-link" href="../" data-i18n="back">Zurück zu Threadline</a>
+          <button class="quiet-button" id="language-toggle" type="button" aria-label="Switch language">EN</button>
+          <button class="quiet-button" id="theme-toggle" type="button" data-i18n="theme">Darstellung</button>
+        </div>
+      </header>
+
+      <section class="intro-panel">
+        <div>
+          <p class="eyebrow" data-i18n="eyebrow">ÖFFENTLICHE NETZWERKDATEN</p>
+          <h1 data-i18n="title">Follower Explorer</h1>
+          <p class="lede" data-i18n="lede">Untersuche die öffentlich sichtbaren Follower eines AT-Protocol-Accounts.</p>
+        </div>
+        <form id="lookup-form" class="lookup-form">
+          <label for="handle-input" data-i18n="handleLabel">Handle oder DID</label>
+          <div class="lookup-controls">
+            <input id="handle-input" name="handle" type="text" autocomplete="off" spellcheck="false" placeholder="name.bsky.social" aria-describedby="privacy-note">
+            <button id="load-button" class="primary-button" type="submit" data-i18n="load">Follower laden</button>
+          </div>
+          <p id="privacy-note" class="subtle-note" data-i18n="privacy">Nur öffentliche Daten. Keine Anmeldung, Tokens oder zusätzlichen Analysedienste.</p>
+        </form>
+      </section>
+
+      <section id="run-panel" class="run-panel" aria-live="polite" hidden>
+        <div class="run-line"><strong id="run-title"></strong><span id="run-count"></span><button id="cancel-button" type="button" class="quiet-button" data-i18n="cancel">Abbrechen</button></div>
+        <progress id="run-progress" max="100" value="0"></progress>
+        <p id="run-detail" class="subtle-note"></p>
+      </section>
+
+      <section class="toolbar" aria-label="Follower-Werkzeuge">
+        <div class="toolbar-group">
+          <button id="refresh-button" type="button" class="secondary-button" disabled data-i18n="refresh">Aktualisieren</button>
+          <button id="cache-clear-button" type="button" class="secondary-button" data-i18n="clearCache">Lokalen Cache löschen</button>
+        </div>
+        <div class="toolbar-group">
+          <button id="export-all-csv" type="button" class="secondary-button" disabled data-i18n="exportAllCsv">Alle als CSV</button>
+          <button id="export-filter-csv" type="button" class="secondary-button" disabled data-i18n="exportFilteredCsv">Auswahl als CSV</button>
+          <button id="export-json" type="button" class="secondary-button" disabled data-i18n="exportJson">JSON exportieren</button>
+        </div>
+      </section>
+
+      <section id="overview" class="overview" aria-live="polite" hidden>
+        <div class="overview-heading"><div><p class="eyebrow" data-i18n="overviewEyebrow">ÜBERSICHT</p><h2 id="subject-name"></h2><p id="subject-handle" class="muted"></p></div><a id="subject-link" class="profile-link" target="_blank" rel="noopener noreferrer" data-i18n="openProfile">Profil öffnen ↗</a></div>
+        <div class="stats-strip" id="stats-strip"></div>
+        <p id="integrity-note" class="subtle-note"></p>
+        <div id="charts" class="charts-grid"></div>
+      </section>
+
+      <section class="explorer-workspace" aria-label="Follower-Tabelle">
+        <aside class="filter-panel">
+          <div class="panel-title"><h2 data-i18n="filters">Filter</h2><button id="reset-filters" type="button" class="text-button" data-i18n="reset">Zurücksetzen</button></div>
+          <label for="search-input" data-i18n="search">Volltextsuche</label><input id="search-input" type="search" placeholder="Handle, Name, Beschreibung">
+          <label for="relation-filter" data-i18n="relation">Beziehung</label><select id="relation-filter"><option value="all" data-i18n="all">Alle</option><option value="mutual" data-i18n="mutual">Gegenseitig</option><option value="oneway" data-i18n="oneway">Einseitig</option></select>
+          <details class="filter-group" open><summary data-i18n="followFilter">Follow-Zeitpunkt und Dauer</summary>
+            <label for="follow-from" data-i18n="fromDate">Von</label><input id="follow-from" type="date">
+            <label for="follow-to" data-i18n="toDate">Bis</label><input id="follow-to" type="date">
+            <label for="min-follow-days" data-i18n="minFollow">Mindestens Tage</label><input id="min-follow-days" type="number" min="0" inputmode="numeric">
+          </details>
+          <details class="filter-group"><summary data-i18n="accountFilter">Account und Aktivität</summary>
+            <label for="min-account-days" data-i18n="minAccount">Account mindestens Tage alt</label><input id="min-account-days" type="number" min="0" inputmode="numeric">
+            <label for="min-followers" data-i18n="minFollowers">Mindestens Follower</label><input id="min-followers" type="number" min="0" inputmode="numeric">
+            <label for="min-posts" data-i18n="minPosts">Mindestens Posts</label><input id="min-posts" type="number" min="0" inputmode="numeric">
+            <label for="active-days" data-i18n="activeWithin">Aktivität in letzten Tagen</label><input id="active-days" type="number" min="1" inputmode="numeric" placeholder="bei Bedarf laden">
+            <label for="pds-filter" data-i18n="pdsContains">PDS enthält</label><input id="pds-filter" type="search" placeholder="host.bsky.network">
+          </details>
+          <details class="filter-group"><summary data-i18n="columns">Spalten</summary><div id="column-options" class="column-options"></div></details>
+        </aside>
+
+        <section class="table-panel">
+          <div class="table-heading"><div><h2 data-i18n="followerList">Follower</h2><p id="table-summary" class="muted" data-i18n="emptyList">Noch keine Daten geladen.</p></div><div class="pager"><button id="previous-page" class="quiet-button" type="button" disabled aria-label="Previous page">←</button><span id="page-status">—</span><button id="next-page" class="quiet-button" type="button" disabled aria-label="Next page">→</button></div></div>
+          <div class="table-scroll"><table id="followers-table"><thead><tr id="table-head"></tr></thead><tbody id="table-body"></tbody></table><div id="empty-state" class="empty-state" data-i18n="emptyList">Noch keine Daten geladen.</div></div>
+          <p class="table-footnote" data-i18n="tableFootnote">Follow-Zeiten aus TID-Schlüsseln sind abgeleitet. Ein Record-Datum wird beim Öffnen der Details nachgeladen.</p>
+        </section>
+      </section>
+      <footer class="footer"><span data-i18n="footer">Threadline Follower Explorer · Öffentliche AT-Protocol-Daten</span><a href="technical-notes.md" data-i18n="technicalNotes">Technische Hinweise</a></footer>
+    </main>
+    <script src="follower-model.js"></script>
+    <script src="follower-data-service.js"></script>
+    <script src="follower-translations.js"></script>
+    <script src="follower-app.js"></script>
+  </body>
+</html>

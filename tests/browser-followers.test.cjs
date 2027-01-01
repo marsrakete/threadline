@@ -1,0 +1,34 @@
+"use strict";
+
+const { test, expect } = require("@playwright/test");
+
+test("standalone follower explorer loads public data, expands details and switches language", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  const subject = "did:plc:subject", follower = "did:plc:follower";
+  await page.route("https://public.api.bsky.app/xrpc/**", async (route) => {
+    const url = new URL(route.request().url()), method = url.pathname.split("/").at(-1);
+    if (method === "com.atproto.identity.resolveHandle") { return route.fulfill({ json: { did: subject } }); }
+    if (method === "app.bsky.actor.getProfile") { return route.fulfill({ json: { did: subject, handle: "subject.test", displayName: "Subject", followersCount: 1, createdAt: "2020-01-01T00:00:00Z" } }); }
+    if (method === "app.bsky.graph.getFollowers") { return route.fulfill({ json: { subject: { followersCount: 1 }, followers: [{ did: follower, handle: "follower.test", displayName: "Follower", description: "Bird watcher", createdAt: "2022-01-01T00:00:00Z", followersCount: 8, followsCount: 4, postsCount: 12 }] } }); }
+    if (method === "app.bsky.graph.getRelationships") { return route.fulfill({ json: { relationships: [{ did: follower, followedBy: `at://${follower}/app.bsky.graph.follow/3n62eeyniex2q`, following: `at://${subject}/app.bsky.graph.follow/3n62eeyniex2q` }] } }); }
+    if (method === "app.bsky.feed.getAuthorFeed") { return route.fulfill({ json: { feed: [{ post: { author: { did: follower }, indexedAt: "2026-12-01T00:00:00Z", record: { createdAt: "2026-12-01T00:00:00Z" } } }] } }); }
+    return route.fulfill({ json: {} });
+  });
+  await page.route("https://plc.directory/**", (route) => route.fulfill({ json: { service: [{ id: "#atproto_pds", type: "AtprotoPersonalDataServer", serviceEndpoint: "https://pds.example" }] } }));
+  await page.route("https://pds.example/**", (route) => route.fulfill({ json: { uri: `at://${follower}/app.bsky.graph.follow/3n62eeyniex2q`, value: { createdAt: "2026-11-01T10:00:00Z" } } }));
+
+  await page.goto("/followers/");
+  await expect(page.getByRole("heading", { name: "Follower Explorer" })).toBeVisible();
+  await page.getByLabel("Handle oder DID").fill("subject.test");
+  await page.getByRole("button", { name: "Follower laden" }).click();
+  await expect(page.locator("tbody tr.follower-row")).toHaveCount(1);
+  await expect(page.getByText("follower.test", { exact: false }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Details öffnen" }).click();
+  if (errors.length) { throw new Error(errors.join("\n")); }
+  await expect(page.getByText("Follow-Record-URI")).toBeVisible();
+  await expect(page.getByText("Im Follow-Record bestätigt")).toBeVisible();
+  await page.locator("#language-toggle").click();
+  expect(await page.locator("html").getAttribute("lang")).toBe("en");
+  expect(errors).toEqual([]);
+});

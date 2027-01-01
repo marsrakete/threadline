@@ -32,6 +32,7 @@ If you are new to Threadline, think of it as one app with seven focused workspac
 - `Archive`: load an account locally and turn it into ZIP, HTML, or PDF output.
 - `Thread Explorer`: open current posts and read the full live thread as a tree or mindmap.
 - `Network`: inspect followers, follows, and mutuals in an interactive relationship view.
+- `Follower Explorer`: open the standalone `/followers/` page to inspect publicly visible followers of any AT Protocol account. It does not require Threadline sign-in; cached results stay in the local browser.
 - `Analysis`: compare two accounts stylistically and temporally as a cautious extra indicator.
 - `DM Archive`: load direct messages locally and prepare them for later export.
 
