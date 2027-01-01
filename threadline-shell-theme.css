@@ -643,8 +643,7 @@ body:not(.ui-density-compact) #source-text {
   }
 
   #composer-workspace:not(:has(.segments-pane:not([hidden]))) .hashtags-pane {
-    position: sticky;
-    top: 16px;
+    position: static;
   }
 }
 
@@ -814,4 +813,59 @@ body:not(.ui-density-compact) .editor-pane #source-text {
   padding: 12px 14px;
   font-size: 15px;
   line-height: 1.5;
+}
+
+/* Let the main composer columns grow with their content; only thread sections scroll internally. */
+@media (min-width: 981px) {
+  body[data-page="composer"]:not(.ui-density-compact) {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    align-items: stretch;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .sidebar {
+    height: auto;
+    min-height: calc(100dvh - 24px);
+    overflow: visible;
+    align-self: stretch;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .workspace {
+    height: auto;
+    min-height: calc(100dvh - 24px);
+    overflow: visible;
+    align-self: stretch;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) #composer-workspace.workspace-view {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    align-self: start;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .composer-column {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) #composer-workspace.workspace-view .hashtags-pane {
+    position: static;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .segments-pane {
+    position: sticky;
+    top: 16px;
+    align-self: start;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
 }
