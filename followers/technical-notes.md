@@ -6,6 +6,7 @@ Die Vorprüfung wurde am 1. Januar 2027 im Browser gegen reale öffentliche Date
 
 - `app.bsky.actor.getProfile`: ohne Anmeldung erfolgreich; Profil, Zähler und Account-Erstellungsdatum kamen zurück.
 - `app.bsky.graph.getFollowers`: ohne Anmeldung erfolgreich; eine Seite enthielt 100 Profile und einen Cursor. Das Testprofil meldete 1.275 Follower, daher sind mindestens 13 Seiten nötig. Die Zahl ist eine Momentaufnahme, keine Garantie für dieselbe Vollständigkeit zu einem späteren Zeitpunkt.
+- `app.bsky.actor.getProfiles`: wird nach dem Laden der Follower in Gruppen von höchstens 25 DIDs abgefragt, damit detaillierte Profilwerte wie Follower-, Following- und Post-Zahlen für Filter und Details zur Verfügung stehen. Fehlerhafte Gruppen lassen andere Ergebnisse nutzbar; nicht geladene Werte bleiben unbekannt.
 - `app.bsky.graph.getRelationships`: ohne Anmeldung erfolgreich. Die Antwort für einen Test-Follower enthielt sowohl `following` als auch `followedBy` und damit beide öffentlichen Follow-Record-URIs. Die Anwendung fragt in Gruppen zu 30 DIDs und mit höchstens drei gleichzeitigen Anfragen ab.
 - DID- und PDS-Auflösung: Die PLC-DID des Test-Followers löste auf ein DID-Dokument mit `AtprotoPersonalDataServer` auf.
 - `com.atproto.repo.getRecord`: Der PDS lieferte für einen Follow-Record ohne Anmeldung den Record mit `createdAt`. Das wird erst beim Öffnen einer Detailzeile angefragt, damit große Listen nicht tausende Einzelabfragen starten.

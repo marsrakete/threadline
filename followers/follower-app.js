@@ -184,6 +184,13 @@
       state.expected = result.expected ?? state.expected;
       state.complete = result.complete;
       render(); saveCache();
+      setProgress("loadingProfile", 76, t("profileCountsLoading"), String(state.followers.length));
+      const profileResult = await service.profiles(state.followers.map((entry) => entry.did), signal);
+      state.followers = state.followers.map((follower) => {
+        const detailed = profileResult.profiles.get(follower.did);
+        return detailed ? normalizeFollower({ ...follower, ...detailed }) : follower;
+      });
+      render(); saveCache();
       setProgress("loadingRelations", 80, `${state.followers.length} · ${t("loadedCount")}`, String(state.followers.length));
       const relationResult = await service.relationships(actorDid, state.followers.map((entry) => entry.did), signal, (progress) => {
         const ratio = progress.total ? progress.completed / progress.total : 1;

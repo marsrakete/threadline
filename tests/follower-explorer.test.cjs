@@ -80,3 +80,22 @@ test("follower pagination returns loaded pages when a later request fails", asyn
   const service = createThreadlineFollowerDataService();
   await assert.rejects(service.followers("subject", new AbortController().signal), (error) => { assert.equal(error.message, "offline"); assert.deepEqual(Array.from(error.partial, (entry) => entry.did), ["one"]); return true; });
 });
+
+test("detailed profile counts load in API-sized batches", async () => {
+  const calls = [];
+  const { createThreadlineFollowerDataService } = loadModules(["followers/follower-data-service.js"], {
+    fetch: async (url) => {
+      const request = new URL(url);
+      const actors = request.searchParams.getAll("actors");
+      calls.push(actors);
+      return new Response(JSON.stringify({ profiles: actors.map((did) => ({ did, followersCount: 123, followsCount: 45, postsCount: 67 })) }));
+    },
+  });
+  const actors = Array.from({ length: 26 }, (_, index) => `did:plc:${index}`);
+  const result = await createThreadlineFollowerDataService().profiles(actors);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].length, 25);
+  assert.equal(calls[1].length, 1);
+  assert.equal(result.profiles.get("did:plc:0").followersCount, 123);
+  assert.equal(result.profiles.size, 26);
+});

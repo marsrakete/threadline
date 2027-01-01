@@ -11,6 +11,7 @@ test("standalone follower explorer loads public data, expands details and switch
     if (method === "com.atproto.identity.resolveHandle") { return route.fulfill({ json: { did: subject } }); }
     if (method === "app.bsky.actor.getProfile") { return route.fulfill({ json: { did: subject, handle: "subject.test", displayName: "Subject", followersCount: 1, createdAt: "2020-01-01T00:00:00Z" } }); }
     if (method === "app.bsky.graph.getFollowers") { return route.fulfill({ json: { subject: { followersCount: 1 }, followers: [{ did: follower, handle: "follower.test", displayName: "Follower", description: "Bird watcher", createdAt: "2022-01-01T00:00:00Z", followersCount: 8, followsCount: 4, postsCount: 12 }] } }); }
+    if (method === "app.bsky.actor.getProfiles") { return route.fulfill({ json: { profiles: [{ did: follower, handle: "follower.test", followersCount: 18, followsCount: 9, postsCount: 24 }] } }); }
     if (method === "app.bsky.graph.getRelationships") { return route.fulfill({ json: { relationships: [{ did: follower, followedBy: `at://${follower}/app.bsky.graph.follow/3n62eeyniex2q`, following: `at://${subject}/app.bsky.graph.follow/3n62eeyniex2q` }] } }); }
     if (method === "app.bsky.feed.getAuthorFeed") { return route.fulfill({ json: { feed: [{ post: { author: { did: follower }, indexedAt: "2026-12-01T00:00:00Z", record: { createdAt: "2026-12-01T00:00:00Z" } } }] } }); }
     return route.fulfill({ json: {} });
@@ -24,6 +25,11 @@ test("standalone follower explorer loads public data, expands details and switch
   await page.getByRole("button", { name: "Follower laden" }).click();
   await expect(page.locator("tbody tr.follower-row")).toHaveCount(1);
   await expect(page.getByText("follower.test", { exact: false }).first()).toBeVisible();
+  await page.getByText("Account und Aktivität").click();
+  await page.getByLabel("Mindestens Follower").fill("20");
+  await expect(page.locator("tbody tr.follower-row")).toHaveCount(0);
+  await page.getByLabel("Mindestens Follower").fill("10");
+  await expect(page.locator("tbody tr.follower-row")).toHaveCount(1);
   await page.getByRole("button", { name: "Details öffnen" }).click();
   if (errors.length) { throw new Error(errors.join("\n")); }
   await expect(page.getByText("Follow-Record-URI")).toBeVisible();

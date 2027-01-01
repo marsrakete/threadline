@@ -5,6 +5,7 @@ globalThis.createThreadlineFollowerDataService = function createThreadlineFollow
   const API = "https://public.api.bsky.app/xrpc";
   const MAX_PAGE = 100;
   const RELATION_BATCH = 30;
+  const PROFILE_BATCH = 25;
 
   /** Performs a public XRPC GET, honoring Retry-After and bounding transient retries.
    * @param {string} service - XRPC service base.
@@ -91,6 +92,28 @@ globalThis.createThreadlineFollowerDataService = function createThreadlineFollow
    */
   async function profile(actor, signal = null) {
     return get(API, "app.bsky.actor.getProfile", { actor }, signal);
+  }
+
+  /** Loads detailed public profile counts for up to 25 actors per request.
+   * @param {string[]} actors - Actor DIDs or handles.
+   * @param {AbortSignal|null} signal - Cancellation signal.
+   * @returns {Promise<{profiles:Map<string,object>,failedBatches:number}>} Profiles keyed by DID.
+   */
+  async function profiles(actors, signal = null) {
+    const profilesByDid = new Map();
+    let failedBatches = 0;
+    for (let start = 0; start < actors.length && !signal?.aborted; start += PROFILE_BATCH) {
+      try {
+        const response = await get(API, "app.bsky.actor.getProfiles", { actors: actors.slice(start, start + PROFILE_BATCH) }, signal);
+        for (const profile of response?.profiles || []) {
+          if (typeof profile?.did === "string") { profilesByDid.set(profile.did, profile); }
+        }
+      } catch (error) {
+        if (error?.name === "AbortError") { throw error; }
+        failedBatches += 1;
+      }
+    }
+    return { profiles: profilesByDid, failedBatches };
   }
 
   /** Loads every cursor page of a public follower graph, deduplicating by DID.
@@ -209,5 +232,5 @@ globalThis.createThreadlineFollowerDataService = function createThreadlineFollow
     return String(post?.record?.createdAt || post?.indexedAt || "");
   }
 
-  return Object.freeze({ get, resolveActor, profile, followers, relationships, resolvePds, followRecord, latestActivity, limits: Object.freeze({ page: MAX_PAGE, relationships: RELATION_BATCH }) });
+  return Object.freeze({ get, resolveActor, profile, profiles, followers, relationships, resolvePds, followRecord, latestActivity, limits: Object.freeze({ page: MAX_PAGE, profiles: PROFILE_BATCH, relationships: RELATION_BATCH }) });
 };
