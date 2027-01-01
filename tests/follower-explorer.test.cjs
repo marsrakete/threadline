@@ -13,7 +13,7 @@ const projectRoot = path.resolve(__dirname, "..");
  * @returns {object} VM global context.
  */
 function loadModules(files, globals = {}) {
-  const context = vm.createContext({ URL, URLSearchParams, setTimeout, clearTimeout, DOMException, ...globals });
+  const context = vm.createContext({ URL, URLSearchParams, setTimeout, clearTimeout, DOMException, AbortController, ...globals });
   for (const file of files) { vm.runInContext(fs.readFileSync(path.join(projectRoot, file), "utf8"), context, { filename: file }); }
   return context;
 }
@@ -114,4 +114,45 @@ test("latest activity includes the actor's public replies and skips other author
   const activityAt = await createThreadlineFollowerDataService().latestActivity("did:plc:actor");
   assert.equal(activityAt, "2026-12-01T00:00:00Z");
   assert.equal(requestUrl.searchParams.get("filter"), "posts_with_replies");
+});
+
+test("account suggestions debounce and select the highlighted actor from the keyboard", async () => {
+  let scheduled, searches = 0;
+  const attributes = new Map(), rendered = [];
+  const input = { value: "@mar", setAttribute: (key, value) => attributes.set(key, value), removeAttribute: (key) => attributes.delete(key), focus: () => { input.focused = true; } };
+  const { createFollowerAccountSearchController } = loadModules(["followers/follower-account-search.js"]);
+  const controller = createFollowerAccountSearchController({
+    input, delayMs: 200, setTimeout: (callback) => { scheduled = callback; return 1; }, clearTimeout: () => {},
+    search: async (query) => { searches += 1; assert.equal(query, "mar"); return [{ did: "did:plc:one", handle: "mark.test", displayName: "Mark" }]; },
+    render: (actors, activeIndex, select) => { rendered.push({ actors, activeIndex, select }); },
+  });
+  controller.onInput();
+  assert.equal(searches, 0);
+  await scheduled();
+  assert.equal(searches, 1);
+  assert.equal(attributes.get("aria-expanded"), "true");
+  const event = { key: "ArrowDown", preventDefault: () => { event.prevented = true; } };
+  controller.onKeydown(event);
+  assert.equal(event.prevented, true);
+  assert.equal(attributes.get("aria-activedescendant"), "follower-account-option-0");
+  const enterEvent = { key: "Enter", preventDefault: () => { enterEvent.prevented = true; } };
+  controller.onKeydown(enterEvent);
+  assert.equal(enterEvent.prevented, true);
+  assert.equal(input.value, "mark.test");
+  assert.equal(input.focused, true);
+  assert.equal(attributes.get("aria-expanded"), "false");
+});
+
+test("public actor typeahead trims an at-sign and skips queries shorter than two characters", async () => {
+  const calls = [];
+  const { createThreadlineFollowerDataService } = loadModules(["followers/follower-data-service.js"], {
+    fetch: async (url) => { calls.push(new URL(url)); return new Response(JSON.stringify({ actors: [{ did: "did:plc:one", handle: "one.test" }] })); },
+  });
+  const service = createThreadlineFollowerDataService();
+  assert.deepEqual(Array.from(await service.searchActors("@")), []);
+  const actors = await service.searchActors("@one");
+  assert.equal(actors[0].handle, "one.test");
+  assert.equal(calls[0].pathname.endsWith("searchActorsTypeahead"), true);
+  assert.equal(calls[0].searchParams.get("q"), "one");
+  assert.equal(calls[0].searchParams.get("limit"), "8");
 });

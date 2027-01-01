@@ -9,6 +9,7 @@ test("standalone follower explorer loads public data, expands details and switch
   await page.route("https://public.api.bsky.app/xrpc/**", async (route) => {
     const url = new URL(route.request().url()), method = url.pathname.split("/").at(-1);
     if (method === "com.atproto.identity.resolveHandle") { return route.fulfill({ json: { did: subject } }); }
+    if (method === "app.bsky.actor.searchActorsTypeahead") { return route.fulfill({ json: { actors: [{ did: subject, handle: "subject.test", displayName: "Subject" }, { did: follower, handle: "follower.test", displayName: "Follower" }] } }); }
     if (method === "app.bsky.actor.getProfile") { return route.fulfill({ json: { did: subject, handle: "subject.test", displayName: "Subject", followersCount: 1, createdAt: "2020-01-01T00:00:00Z" } }); }
     if (method === "app.bsky.graph.getFollowers") { return route.fulfill({ json: { subject: { followersCount: 1 }, followers: [{ did: follower, handle: "follower.test", displayName: "Follower", description: "Bird watcher", createdAt: "2022-01-01T00:00:00Z", followersCount: 8, followsCount: 4, postsCount: 12 }] } }); }
     if (method === "app.bsky.actor.getProfiles") { return route.fulfill({ json: { profiles: [{ did: follower, handle: "follower.test", followersCount: 18, followsCount: 9, postsCount: 24 }] } }); }
@@ -27,7 +28,12 @@ test("standalone follower explorer loads public data, expands details and switch
 
   await page.goto("/followers/");
   await expect(page.getByRole("heading", { name: "Follower Explorer" })).toBeVisible();
-  await page.getByLabel("Handle oder DID").fill("subject.test");
+  const suggestionsResponse = page.waitForResponse((response) => response.url().includes("searchActorsTypeahead"));
+  await page.getByLabel("Handle oder DID").fill("subject");
+  await suggestionsResponse;
+  await expect(page.locator("#handle-suggestions .account-suggestion")).toHaveCount(2);
+  await page.locator("#handle-suggestions .account-suggestion").first().click();
+  await expect(page.getByLabel("Handle oder DID")).toHaveValue("subject.test");
   await page.getByRole("button", { name: "Follower laden" }).click();
   await expect(page.locator("tbody tr.follower-row")).toHaveCount(1);
   await expect(page.getByText("follower.test", { exact: false }).first()).toBeVisible();
@@ -44,6 +50,13 @@ test("standalone follower explorer loads public data, expands details and switch
   await expect(page.getByRole("button", { name: "Details schließen" })).toBeVisible();
   await expect(page.locator("tbody tr.details-row")).toContainText("1. Nov. 2026");
   await expect(page.locator("tbody tr.details-row")).toContainText("1. Dez. 2026");
+  const detailItems = page.locator("tbody tr.details-row .detail-item");
+  await expect(detailItems).toHaveCount(13);
+  const desktopColumns = await page.locator("tbody tr.details-row dl").evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(" ").length);
+  expect(desktopColumns).toBe(3);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileColumns = await page.locator("tbody tr.details-row dl").evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(" ").length);
+  expect(mobileColumns).toBe(1);
   await page.locator("#language-toggle").click();
   expect(await page.locator("html").getAttribute("lang")).toBe("en");
   expect(errors).toEqual([]);

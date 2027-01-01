@@ -94,6 +94,18 @@ globalThis.createThreadlineFollowerDataService = function createThreadlineFollow
     return get(API, "app.bsky.actor.getProfile", { actor }, signal);
   }
 
+  /** Searches public accounts for the Follower Explorer handle picker.
+   * @param {string} query - Partial handle or account name.
+   * @param {AbortSignal|null} signal - Optional cancellation signal.
+   * @returns {Promise<object[]>} Public typeahead actor results.
+   */
+  async function searchActors(query, signal = null) {
+    const value = String(query || "").trim().replace(/^@/, "");
+    if (value.length < 2) { return []; }
+    const response = await get(API, "app.bsky.actor.searchActorsTypeahead", { q: value, limit: 8 }, signal);
+    return Array.isArray(response?.actors) ? response.actors : [];
+  }
+
   /** Loads detailed public profile counts for up to 25 actors per request.
    * @param {string[]} actors - Actor DIDs or handles.
    * @param {AbortSignal|null} signal - Cancellation signal.
@@ -232,5 +244,5 @@ globalThis.createThreadlineFollowerDataService = function createThreadlineFollow
     return String(post?.record?.createdAt || post?.indexedAt || "");
   }
 
-  return Object.freeze({ get, resolveActor, profile, profiles, followers, relationships, resolvePds, followRecord, latestActivity, limits: Object.freeze({ page: MAX_PAGE, profiles: PROFILE_BATCH, relationships: RELATION_BATCH }) });
+  return Object.freeze({ get, resolveActor, profile, searchActors, profiles, followers, relationships, resolvePds, followRecord, latestActivity, limits: Object.freeze({ page: MAX_PAGE, profiles: PROFILE_BATCH, relationships: RELATION_BATCH }) });
 };
