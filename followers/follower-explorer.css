@@ -42,7 +42,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .quiet-button,.secondary-button,.primary-button,.icon-button,.text-button { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 8px 12px; font-weight: 650; }
 .quiet-button { padding: 7px 10px; }
 .primary-button { background: var(--accent); border-color: var(--accent); color: #06231f; padding: 10px 16px; }
-.secondary-button { font-size: 13px; padding: 8px 11px; }
+.secondary-button { box-sizing: border-box; min-height: 40px; font-size: 13px; line-height: 1.35; padding: 8px 12px; }
 .text-button { padding: 4px 2px; border: 0; background: none; color: var(--accent); font-size: 12px; }
 .intro-panel,.run-panel,.overview,.filter-panel,.table-panel { border: 1px solid var(--line); border-radius: 18px; background: var(--panel); box-shadow: var(--shadow); }
 .intro-panel { display: grid; grid-template-columns: minmax(0,1.05fr) minmax(350px,.95fr); gap: 30px; align-items: end; padding: 25px 28px; }

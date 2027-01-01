@@ -265,8 +265,8 @@ body:not(.ui-density-compact) .thread-explorer-post-meta {
 
 body:not(.ui-density-compact) .composer-language-summary,
 body:not(.ui-density-compact) .composer-meta {
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11px;
+  line-height: 1.48;
 }
 
 body:not(.ui-density-compact) .hashtag-form {
