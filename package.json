@@ -1,6 +1,6 @@
 {
   "name": "threadline",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "private": true,
   "scripts": {
     "check": "npm run check:encoding && npm run check:translations && node --check app.js && node --check js/core/app-translations.js && node --check sw.js && node --check js/atproto/atproto-worker.js && node --check followers/follower-model.js && node --check followers/follower-data-service.js && node --check followers/follower-account-search.js && node --check followers/follower-translations.js && node --check followers/follower-app.js && npm test",

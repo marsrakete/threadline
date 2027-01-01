@@ -1,5 +1,5 @@
 globalThis.APP_VERSION_INFO = Object.freeze({
-  appVersion: "1.0.7",
-  cacheVersion: "v427",
-  label: "Threadline 1.0.7: refresh edited Explorer posts",
+  appVersion: "1.0.8",
+  cacheVersion: "v432",
+  label: "Threadline 1.0.8: design refresh",
 });

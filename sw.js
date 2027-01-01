@@ -15,6 +15,7 @@ const APP_SHELL = [
   "./js/worker/oauth-service.js",
   "./js/vendor/atproto-oauth.js",
   "./styles.css",
+  "./threadline-shell-theme.css",
   "./app.js",
   "./js/atproto/atproto-worker.js",
   "./js/worker/search-queries.js",

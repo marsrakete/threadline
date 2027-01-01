@@ -82,10 +82,10 @@ Do not mix these layers unnecessarily.
 
 ## Git workflow
 
-- Do not create new pull requests.
-- Group related fixes, cleanup and documentation into coherent, reviewable work.
-- Check the current branch and preserve the user's local changes.
-- Do not commit directly to `main`. Merge existing pull requests or publish a release only with the user's authorization.
+- Group related fixes, cleanup and documentation into coherent work. Do not create a separate branch or pull request for every small change.
+- Use the current branch for routine, related work. Create a separate branch or pull request when the user asks for one or when isolation materially helps review, parallel work, release timing or risk management.
+- Check the current branch and preserve the user's local changes before changing Git state.
+- Follow the user's requested delivery path. Do not commit or push to `main`, merge a pull request or publish a release without the user's authorization.
 
 ## Modularization
 
