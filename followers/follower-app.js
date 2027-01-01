@@ -108,6 +108,20 @@
     };
   }
 
+  /** Refreshes detailed public counts for the currently loaded rows.
+   * @param {AbortSignal} signal - Cancellation signal.
+   * @returns {Promise<void>} Resolves after all available profile batches finish.
+   */
+  async function hydrateProfileCounts(signal) {
+    setProgress("loadingProfile", 76, t("profileCountsLoading"), String(state.followers.length));
+    const result = await service.profiles(state.followers.map((entry) => entry.did), signal);
+    state.followers = state.followers.map((follower) => {
+      const detailed = result.profiles.get(follower.did);
+      return detailed ? normalizeFollower({ ...follower, ...detailed }) : follower;
+    });
+    render(); saveCache();
+  }
+
   /** Converts one edge relationship into explicit incoming/outgoing follow state.
    * @param {object} follower - Follower row.
    * @param {object|undefined} relationship - Public relationship view.
@@ -172,7 +186,7 @@
       if (!profile?.did) { throw new Error(t("profileNotFound")); }
       state.profile = profile; controls.handle.value = profile.handle || actorDid;
       controls.overview.hidden = false;
-      if (!force && applyFreshCache(actorDid)) { return; }
+      if (!force && applyFreshCache(actorDid)) { await hydrateProfileCounts(signal); return; }
       state.expected = Number.isFinite(profile.followersCount) ? profile.followersCount : null;
       const result = await service.followers(actorDid, signal, (progress) => {
         state.expected = progress.expected ?? state.expected;
@@ -184,13 +198,7 @@
       state.expected = result.expected ?? state.expected;
       state.complete = result.complete;
       render(); saveCache();
-      setProgress("loadingProfile", 76, t("profileCountsLoading"), String(state.followers.length));
-      const profileResult = await service.profiles(state.followers.map((entry) => entry.did), signal);
-      state.followers = state.followers.map((follower) => {
-        const detailed = profileResult.profiles.get(follower.did);
-        return detailed ? normalizeFollower({ ...follower, ...detailed }) : follower;
-      });
-      render(); saveCache();
+      await hydrateProfileCounts(signal);
       setProgress("loadingRelations", 80, `${state.followers.length} · ${t("loadedCount")}`, String(state.followers.length));
       const relationResult = await service.relationships(actorDid, state.followers.map((entry) => entry.did), signal, (progress) => {
         const ratio = progress.total ? progress.completed / progress.total : 1;
