@@ -36,7 +36,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .topbar,.topbar-actions,.toolbar,.toolbar-group,.overview-heading,.table-heading,.panel-title,.lookup-controls,.run-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .topbar { min-height: 48px; margin-bottom: 20px; }
 .brand { display: inline-flex; gap: 10px; align-items: center; font-size: 15px; font-weight: 750; text-decoration: none; letter-spacing: -.02em; }
-.brand-mark { display: grid; width: 30px; height: 30px; place-items: center; color: #071b25; border-radius: 10px; background: var(--accent); font-weight: 850; }
+.brand-mark { display: block; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 10px; object-fit: cover; }
 .quiet-link,.muted,.subtle-note,.table-footnote,.footer { color: var(--muted); }
 .quiet-link { font-size: 13px; }
 .quiet-button,.secondary-button,.primary-button,.icon-button,.text-button { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 8px 12px; font-weight: 650; }

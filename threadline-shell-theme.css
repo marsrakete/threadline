@@ -94,9 +94,14 @@ body.theme-dark {
 }
 
 .brand-icon {
-  width: 54px;
-  height: 54px;
+  width: 30px;
+  height: 30px;
   filter: drop-shadow(0 8px 18px rgba(58, 89, 139, 0.16));
+}
+
+body.ui-density-compact .brand-icon {
+  width: 30px;
+  height: 30px;
 }
 
 .brand-copy h1 {
@@ -495,8 +500,8 @@ body.theme-dark:not(.ui-density-compact) .hashtag-chip {
 
 @media (max-width: 680px) {
   .brand-icon {
-    width: 44px;
-    height: 44px;
+    width: 30px;
+    height: 30px;
   }
 
   .sidebar {
