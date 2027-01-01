@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-labelledby="title desc">
   <title id="title">Threadline Workspaces</title>
-  <desc id="desc">Open-Graph-Grafik mit Threadline-Logo und sieben Workspaces: Composer, Suche, Archiv, Thread Explorer, Netzwerk, Analyse und DM-Archiv.</desc>
+  <desc id="desc">Open-Graph-Grafik mit Threadline-Logo und acht Werkzeugen: Composer, Suche, Archiv, Thread Explorer, Netzwerk, Analyse, DM-Archiv und Follower Explorer.</desc>
   <defs>
     <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
       <stop offset="0%" stop-color="#f9fcff"/>
@@ -47,9 +47,9 @@
 
   <g transform="translate(286 86)">
     <text class="eyebrow" x="0" y="0">THREADLINE</text>
-    <text class="title" x="0" y="68">Sieben Arbeitsbereiche für Bluesky</text>
-    <text class="subtitle" x="0" y="114">Schreiben, suchen, sichern, Threads lesen, Netzwerke erkunden,</text>
-    <text class="subtitle" x="0" y="146">vergleichen und DMs verwalten.</text>
+    <text class="title" x="0" y="68">Acht Werkzeuge für Bluesky</text>
+    <text class="subtitle" x="0" y="114">Threads schreiben, Posts finden, Archive sichern, Gespräche erkunden,</text>
+    <text class="subtitle" x="0" y="146">Netzwerke analysieren und Follower vergleichen.</text>
   </g>
 
   <g transform="translate(76 264)">
@@ -99,38 +99,48 @@
     </g>
 
     <g transform="translate(0 136)" filter="url(#soft)">
-      <rect width="320" height="116" rx="26" fill="url(#panel)"/>
-      <circle cx="46" cy="42" r="26" fill="#f5f9ff" stroke="#bfd8f6" stroke-width="2.2"/>
-      <circle cx="46" cy="27.5" r="6.5" fill="#ffffff" stroke="#2d84df" stroke-width="3.4"/>
-      <circle cx="31.5" cy="51.5" r="6.5" fill="#ffffff" stroke="#2d84df" stroke-width="3.4"/>
-      <circle cx="60.5" cy="51.5" r="6.5" fill="#ffffff" stroke="#2d84df" stroke-width="3.4"/>
-      <path d="M40.8 33.2 35.5 45.4M51.2 33.2 56.5 45.4M38.8 51.5h14.4" fill="none" stroke="#2d84df" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-      <text class="card-title" x="86" y="46">Netzwerk</text>
-      <text class="card-text" x="86" y="74">Follower, Following</text>
-      <text class="card-text" x="86" y="92">und Mutuals erkunden</text>
+      <rect width="248" height="116" rx="26" fill="url(#panel)"/>
+      <circle cx="40" cy="42" r="24" fill="#f5f9ff" stroke="#bfd8f6" stroke-width="2.2"/>
+      <circle cx="40" cy="28" r="6" fill="#ffffff" stroke="#2d84df" stroke-width="3.2"/>
+      <circle cx="26" cy="51" r="6" fill="#ffffff" stroke="#2d84df" stroke-width="3.2"/>
+      <circle cx="54" cy="51" r="6" fill="#ffffff" stroke="#2d84df" stroke-width="3.2"/>
+      <path d="M35 33 30 45M45 33 50 45M33 51h14" fill="none" stroke="#2d84df" stroke-width="3.2" stroke-linecap="round"/>
+      <text class="card-title" x="72" y="46">Netzwerk</text>
+      <text class="card-text" x="72" y="74">Follower und</text>
+      <text class="card-text" x="72" y="92">Mutuals erkunden</text>
     </g>
 
-    <g transform="translate(364 136)" filter="url(#soft)">
-      <rect width="320" height="116" rx="26" fill="url(#panel)"/>
-      <circle cx="52" cy="42" r="28" fill="#f2fcfa" stroke="#9ce5da" stroke-width="2.2"/>
-      <circle cx="47" cy="39" r="11.5" fill="none" stroke="#16a795" stroke-width="3.6"/>
-      <path d="M55.5 47.5 65 57" fill="none" stroke="#16a795" stroke-width="3.6" stroke-linecap="round"/>
-      <path d="M42 40h10M42 47h8M42 33h7" fill="none" stroke="#79a7dc" stroke-width="3" stroke-linecap="round"/>
-      <text class="card-title" x="92" y="46">Analyse</text>
-      <text class="card-text" x="92" y="74">Zeitmuster und Stil</text>
-      <text class="card-text" x="92" y="92">von zwei Accounts</text>
+    <g transform="translate(262 136)" filter="url(#soft)">
+      <rect width="248" height="116" rx="26" fill="url(#panel)"/>
+      <circle cx="40" cy="42" r="24" fill="#f2fcfa" stroke="#9ce5da" stroke-width="2.2"/>
+      <circle cx="36" cy="39" r="10" fill="none" stroke="#16a795" stroke-width="3.4"/>
+      <path d="M43 46 52 55" fill="none" stroke="#16a795" stroke-width="3.4" stroke-linecap="round"/>
+      <path d="M32 40h9M32 46h7M32 33h6" fill="none" stroke="#79a7dc" stroke-width="2.8" stroke-linecap="round"/>
+      <text class="card-title" x="72" y="46">Analyse</text>
+      <text class="card-text" x="72" y="74">Zeitmuster und Stil</text>
+      <text class="card-text" x="72" y="92">zweier Accounts</text>
     </g>
 
-    <g transform="translate(728 136)" filter="url(#soft)">
-      <rect width="320" height="116" rx="26" fill="url(#panel)"/>
-      <circle cx="46" cy="42" r="26" fill="#f2fcfa" stroke="#9ce5da" stroke-width="2.2"/>
-      <path d="M42 29h20c5 0 9 4 9 9v10c0 5-4 9-9 9H54l-8 8v-8h-4c-5 0-9-4-9-9V38c0-5 4-9 9-9Z" fill="none" stroke="#16a795" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <circle cx="46" cy="43.5" r="2.2" fill="#16a795"/>
-      <circle cx="52" cy="43.5" r="2.2" fill="#16a795"/>
-      <circle cx="58" cy="43.5" r="2.2" fill="#16a795"/>
-      <text class="card-title" x="86" y="46">DM-Archiv</text>
-      <text class="card-text" x="86" y="74">Direct Messages lokal</text>
-      <text class="card-text" x="86" y="92">laden und sichern</text>
+    <g transform="translate(524 136)" filter="url(#soft)">
+      <rect width="248" height="116" rx="26" fill="url(#panel)"/>
+      <circle cx="40" cy="42" r="24" fill="#f2fcfa" stroke="#9ce5da" stroke-width="2.2"/>
+      <path d="M36 29h18c5 0 8 4 8 8v9c0 5-3 8-8 8h-7l-7 7v-7h-4c-5 0-8-3-8-8v-9c0-4 3-8 8-8Z" fill="none" stroke="#16a795" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="37" cy="42" r="2" fill="#16a795"/>
+      <circle cx="43" cy="42" r="2" fill="#16a795"/>
+      <circle cx="49" cy="42" r="2" fill="#16a795"/>
+      <text class="card-title" x="72" y="46">DM-Archiv</text>
+      <text class="card-text" x="72" y="74">Nachrichten lokal</text>
+      <text class="card-text" x="72" y="92">laden und sichern</text>
+    </g>
+
+    <g transform="translate(786 136)" filter="url(#soft)">
+      <rect width="262" height="116" rx="26" fill="url(#panel)"/>
+      <circle cx="40" cy="42" r="24" fill="#f5f9ff" stroke="#bfd8f6" stroke-width="2.2"/>
+      <circle cx="37" cy="38" r="9.5" fill="none" stroke="#2d84df" stroke-width="3.2"/>
+      <path d="M44 45l8 8M32 37h10M32 43h8M32 31h7" fill="none" stroke="#2d84df" stroke-width="3" stroke-linecap="round"/>
+      <text class="card-title" x="72" y="46">Follower Explorer</text>
+      <text class="card-text" x="72" y="74">Follower eines Accounts</text>
+      <text class="card-text" x="72" y="92">vergleichen und filtern</text>
     </g>
   </g>
 </svg>
