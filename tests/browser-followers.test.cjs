@@ -18,6 +18,12 @@ test("standalone follower explorer loads public data, expands details and switch
   });
   await page.route("https://plc.directory/**", (route) => route.fulfill({ json: { service: [{ id: "#atproto_pds", type: "AtprotoPersonalDataServer", serviceEndpoint: "https://pds.example" }] } }));
   await page.route("https://pds.example/**", (route) => route.fulfill({ json: { uri: `at://${follower}/app.bsky.graph.follow/3n62eeyniex2q`, value: { createdAt: "2026-11-01T10:00:00Z" } } }));
+  await page.addInitScript(({ subjectDid, followerDid }) => {
+    localStorage.setItem("threadline.followerExplorer.cache.v1", JSON.stringify({
+      version: 1, subjectDid, subjectHandle: "subject.test", expected: 1, complete: true, fetchedAt: new Date().toISOString(),
+      followers: [{ did: followerDid, handle: "follower.test", displayName: "Follower", createdAt: "2022-01-01T00:00:00Z", followRecordUri: `at://${followerDid}/app.bsky.graph.follow/3n62eeyniex2q`, followAt: Date.parse("1971-09-06T14:07:00Z"), followAtSource: "tid", followDays: 1 }],
+    }));
+  }, { subjectDid: subject, followerDid: follower });
 
   await page.goto("/followers/");
   await expect(page.getByRole("heading", { name: "Follower Explorer" })).toBeVisible();
@@ -25,6 +31,7 @@ test("standalone follower explorer loads public data, expands details and switch
   await page.getByRole("button", { name: "Follower laden" }).click();
   await expect(page.locator("tbody tr.follower-row")).toHaveCount(1);
   await expect(page.getByText("follower.test", { exact: false }).first()).toBeVisible();
+  await expect(page.locator("tbody tr.follower-row")).toContainText("1. Jan. 2027");
   await page.getByText("Account und Aktivität").click();
   await page.getByLabel("Mindestens Follower").fill("20");
   await expect(page.locator("tbody tr.follower-row")).toHaveCount(0);
@@ -34,6 +41,8 @@ test("standalone follower explorer loads public data, expands details and switch
   if (errors.length) { throw new Error(errors.join("\n")); }
   await expect(page.getByText("Follow-Record-URI")).toBeVisible();
   await expect(page.getByText("Im Follow-Record bestätigt")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Details schließen" })).toBeVisible();
+  await expect(page.locator("tbody tr.details-row")).toContainText("1. Nov. 2026");
   await page.locator("#language-toggle").click();
   expect(await page.locator("html").getAttribute("lang")).toBe("en");
   expect(errors).toEqual([]);

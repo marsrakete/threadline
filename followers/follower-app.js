@@ -63,7 +63,7 @@
    */
   function saveCache() {
     if (!state.profile) { return; }
-    const cache = { version: 1, subjectDid: state.profile.did, subjectHandle: state.profile.handle, expected: state.expected, complete: state.complete, fetchedAt: new Date().toISOString(), followers: state.followers };
+    const cache = { version: 1, subjectDid: state.profile.did, subjectHandle: state.profile.handle, expected: state.expected, complete: state.complete, fetchedAt: state.cacheSavedAt || new Date().toISOString(), followers: state.followers };
     try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); state.cacheSavedAt = cache.fetchedAt; } catch { setProgress("failed", 0, "Local storage is full; this run is still usable."); }
   }
 
@@ -160,6 +160,15 @@
     state.expected = Number.isFinite(cache.expected) ? cache.expected : state.profile?.followersCount ?? null;
     state.complete = Boolean(cache.complete);
     state.cacheSavedAt = cache.fetchedAt;
+    for (const follower of state.followers) {
+      if (follower.followRecordCreatedAt) { continue; }
+      const timestamp = model.timestampFromTid(String(follower.followRecordUri || "").split("/").at(-1));
+      if (timestamp != null) {
+        follower.followAt = timestamp;
+        follower.followAtSource = "tid";
+        follower.followDays = model.elapsedDays(timestamp);
+      }
+    }
     state.page = 0;
     render();
     setProgress("cached", 100, `${t("cacheSavedAt")}: ${formatDate(cache.fetchedAt)}${cache.complete ? ` · ${t("footerPages")}` : ` · ${t("pagesPartial")}`}`, `${cache.followers.length}`);
@@ -176,7 +185,7 @@
     if (!input) { controls.handle.focus(); return; }
     const controller = beginRun();
     const signal = controller.signal;
-    state.details.clear(); state.expandedDid = "";
+    state.details.clear(); state.expandedDid = ""; state.cacheSavedAt = null;
     controls.load.disabled = true;
     state.followers = []; state.profile = null; state.expected = null; state.complete = false; state.page = 0;
     setProgress("loadingProfile", 5, input);
@@ -187,6 +196,7 @@
       state.profile = profile; controls.handle.value = profile.handle || actorDid;
       controls.overview.hidden = false;
       if (!force && applyFreshCache(actorDid)) { await hydrateProfileCounts(signal); return; }
+      state.cacheSavedAt = new Date().toISOString();
       state.expected = Number.isFinite(profile.followersCount) ? profile.followersCount : null;
       const result = await service.followers(actorDid, signal, (progress) => {
         state.expected = progress.expected ?? state.expected;
@@ -380,7 +390,7 @@
     state.details.set(follower.did, details); renderTable();
     const controller = new AbortController();
     try {
-      const jobs = [service.resolvePds(follower.did, controller.signal).then((pds) => { follower.pds = pds; follower.pdsResolved = true; details.pdsLoading = false; renderTable(); }).catch(() => { follower.pdsResolved = true; details.pdsLoading = false; })];
+      const jobs = [service.resolvePds(follower.did, controller.signal).then((pds) => { follower.pds = pds; follower.pdsResolved = true; details.pdsLoading = false; }).catch(() => { follower.pdsResolved = true; details.pdsLoading = false; })];
       if (follower.followRecordUri && follower.followAtSource !== "record") {
         jobs.push(service.followRecord(follower.followRecordUri, controller.signal).then((record) => { follower.followRecordCreatedAt = record.createdAt; follower.followAt = Date.parse(record.createdAt); follower.followAtSource = "record"; follower.followDays = model.elapsedDays(follower.followAt); follower.pds = record.pds; }).catch(() => {}));
       }
