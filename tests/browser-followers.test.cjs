@@ -50,6 +50,13 @@ test("standalone follower explorer loads public data, expands details and switch
   await expect(page.getByRole("button", { name: "Details schließen" })).toBeVisible();
   await expect(page.locator("tbody tr.details-row")).toContainText("1. Nov. 2026");
   await expect(page.locator("tbody tr.details-row")).toContainText("1. Dez. 2026");
+  const detailItems = page.locator("tbody tr.details-row .detail-item");
+  await expect(detailItems).toHaveCount(13);
+  const desktopColumns = await page.locator("tbody tr.details-row dl").evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(" ").length);
+  expect(desktopColumns).toBe(3);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const mobileColumns = await page.locator("tbody tr.details-row dl").evaluate((list) => getComputedStyle(list).gridTemplateColumns.split(" ").length);
+  expect(mobileColumns).toBe(1);
   await page.locator("#language-toggle").click();
   expect(await page.locator("html").getAttribute("lang")).toBe("en");
   expect(errors).toEqual([]);
