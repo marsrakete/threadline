@@ -53,8 +53,9 @@ h1 {
 }
 
 h2 {
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
 .eyebrow {
@@ -685,8 +686,9 @@ body:not(.ui-density-compact) #source-text {
 }
 
 .composer-section-heading h2 {
-  font-size: clamp(1.45rem, 2vw, 2rem);
-  letter-spacing: -0.04em;
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
 }
 
 .editor-pane .composer-inline-editor {
@@ -811,6 +813,12 @@ body:not(.ui-density-compact) #post-languages-summary {
 }
 
 body:not(.ui-density-compact) .section-heading h2 {
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+body:not(.ui-density-compact) h2 {
   font-size: 18px;
   line-height: 1.25;
   letter-spacing: -0.02em;
