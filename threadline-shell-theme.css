@@ -810,6 +810,12 @@ body:not(.ui-density-compact) #post-languages-summary {
   line-height: 1.45;
 }
 
+body:not(.ui-density-compact) .section-heading h2 {
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
 body:not(.ui-density-compact) .editor-pane #source-text {
   min-height: 260px;
   padding: 12px 14px;
