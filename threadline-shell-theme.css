@@ -10,6 +10,7 @@
   --accent-soft: #e4f8f3;
   --accent-strong: #43d5bb;
   --shadow: 0 16px 48px rgba(58, 89, 139, 0.1);
+  --font-ui: "Segoe UI", Aptos, system-ui, sans-serif;
   --desktop-sidebar-width: 340px;
   --desktop-composer-width: 360px;
   --desktop-resize-handle-width: 12px;
@@ -35,7 +36,32 @@ body {
     radial-gradient(circle at 5% 0, rgba(89, 220, 202, 0.13), transparent 28rem),
     radial-gradient(circle at 95% 15%, rgba(116, 164, 235, 0.12), transparent 25rem),
     var(--bg);
-  font-family: "Segoe UI", Aptos, system-ui, sans-serif;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.48;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-ui);
+}
+
+h1 {
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+h2 {
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+
+.eyebrow {
+  margin-bottom: 7px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
 }
 
 body::before {
