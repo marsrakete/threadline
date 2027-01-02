@@ -1818,6 +1818,8 @@ body.thread-explorer-fullscreen-active {
 
 .thread-explorer-feed-list {
   display: grid;
+  grid-auto-rows: max-content;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 10px;
   padding-right: 4px;
@@ -1826,6 +1828,7 @@ body.thread-explorer-fullscreen-active {
 
 .thread-explorer-feed-item {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   width: 100%;
   border: 1px solid var(--line);
@@ -1861,6 +1864,24 @@ body.thread-explorer-fullscreen-active {
 
 .thread-explorer-feed-item-copy {
   min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.thread-explorer-feed-author {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.thread-explorer-feed-item .thread-explorer-feed-meta {
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.thread-explorer-feed-text:empty {
+  display: none;
 }
 
 .thread-explorer-feed-author,
@@ -2281,6 +2302,61 @@ body.thread-explorer-fullscreen-active {
   gap: 6px;
   align-items: center;
   justify-content: flex-end;
+}
+
+.thread-explorer-node .thread-explorer-post-card {
+  padding: 8px 10px;
+  gap: 5px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.thread-explorer-node .thread-explorer-post-head {
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+}
+
+.thread-explorer-node .thread-explorer-avatar {
+  width: 32px;
+  height: 32px;
+}
+
+.thread-explorer-node .thread-explorer-actor-name-trigger {
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.thread-explorer-node .thread-explorer-post-handle {
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.thread-explorer-node .thread-explorer-post-text {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.thread-explorer-node .thread-explorer-post-actions {
+  gap: 5px;
+}
+
+.thread-explorer-node .thread-explorer-interaction-actions > button,
+.thread-explorer-node :is(.thread-explorer-inline-action, .thread-explorer-edit-button) {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+.thread-explorer-node .thread-explorer-post-counts {
+  gap: 2px 4px;
+}
+
+.thread-explorer-node :is(.thread-explorer-count-button, .thread-explorer-count-label) {
+  min-height: 24px;
+  padding: 2px 3px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .thread-explorer-post-card.is-selected {
@@ -3171,6 +3247,14 @@ body.thread-explorer-fullscreen-active {
   overflow-wrap: normal;
   word-break: normal;
   min-width: 0;
+}
+
+.workspace-chip-button[href] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .workspace-chip-button.is-active {

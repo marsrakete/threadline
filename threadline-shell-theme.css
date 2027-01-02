@@ -1,0 +1,883 @@
+/* Shared visual language adapted from the Follower Explorer. */
+:root {
+  --bg: #edf4fd;
+  --panel: rgba(255, 255, 255, 0.92);
+  --panel-soft: #f5f8fd;
+  --line: #dce6f3;
+  --text: #14233d;
+  --muted: #647a9d;
+  --accent: #15a991;
+  --accent-soft: #e4f8f3;
+  --accent-strong: #43d5bb;
+  --shadow: 0 16px 48px rgba(58, 89, 139, 0.1);
+  --font-ui: "Segoe UI", Aptos, system-ui, sans-serif;
+  --desktop-sidebar-width: 340px;
+  --desktop-composer-width: 360px;
+  --desktop-resize-handle-width: 12px;
+}
+
+body.theme-dark {
+  color-scheme: dark;
+  --bg: #08111c;
+  --panel: rgba(15, 26, 40, 0.96);
+  --panel-soft: #101e2d;
+  --line: #23364a;
+  --text: #ecf4ff;
+  --muted: #a0b5d2;
+  --accent: #43d5bb;
+  --accent-soft: #133b39;
+  --accent-strong: #70e4d0;
+  --shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+}
+
+body {
+  color: var(--text);
+  background:
+    radial-gradient(circle at 5% 0, rgba(89, 220, 202, 0.13), transparent 28rem),
+    radial-gradient(circle at 95% 15%, rgba(116, 164, 235, 0.12), transparent 25rem),
+    var(--bg);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  line-height: 1.48;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-ui);
+}
+
+h1 {
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+h2 {
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.eyebrow {
+  margin-bottom: 7px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+body::before {
+  display: none;
+}
+
+body.theme-dark {
+  background:
+    radial-gradient(circle at 5% 0, rgba(67, 213, 187, 0.1), transparent 28rem),
+    radial-gradient(circle at 95% 15%, rgba(116, 164, 235, 0.1), transparent 25rem),
+    var(--bg);
+}
+
+.sidebar {
+  gap: 16px;
+  border-color: var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(16px);
+}
+
+.brand-block {
+  gap: 12px;
+}
+
+.brand-icon {
+  width: 30px;
+  height: 30px;
+  filter: drop-shadow(0 8px 18px rgba(58, 89, 139, 0.16));
+}
+
+body.ui-density-compact .brand-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.brand-copy h1 {
+  max-width: none;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.eyebrow {
+  color: var(--accent);
+}
+
+.intro,
+.account-hub-note,
+.workspace-chip-note,
+.section-note {
+  color: var(--muted);
+}
+
+.page-switch {
+  gap: 8px;
+}
+
+body:not(.ui-density-compact) .page-switch-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--panel-soft);
+  border-color: var(--line);
+}
+
+.page-switch-link[aria-current="page"],
+.page-switch-link[data-page-target="composer"][aria-current="page"],
+.page-switch-link[data-page-target="tools"][aria-current="page"] {
+  color: var(--text);
+  background: var(--accent-soft, #e4f8f3);
+  border-color: rgba(21, 169, 145, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(21, 169, 145, 0.12);
+}
+
+body.theme-dark .page-switch-link[aria-current="page"] {
+  background: rgba(67, 213, 187, 0.13);
+  border-color: rgba(67, 213, 187, 0.42);
+}
+
+body:not(.ui-density-compact) button {
+  border-radius: 10px;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+.ghost-button {
+  color: var(--text);
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.ghost-button.is-active,
+.workspace-chip-button.is-active {
+  color: var(--text);
+  background: var(--accent-soft, #e4f8f3);
+  border-color: rgba(21, 169, 145, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(21, 169, 145, 0.1);
+}
+
+body.theme-dark .ghost-button.is-active,
+body.theme-dark .workspace-chip-button.is-active {
+  background: rgba(67, 213, 187, 0.13);
+  border-color: rgba(67, 213, 187, 0.42);
+}
+
+body:not(.ui-density-compact) input,
+body:not(.ui-density-compact) select,
+body:not(.ui-density-compact) textarea {
+  color: var(--text);
+  background: var(--panel-soft);
+  border-color: var(--line);
+  border-radius: 10px;
+}
+
+body:not(.ui-density-compact) input:focus,
+body:not(.ui-density-compact) select:focus,
+body:not(.ui-density-compact) textarea:focus {
+  background: var(--panel);
+  border-color: var(--accent);
+}
+
+body.theme-dark input,
+body.theme-dark select,
+body.theme-dark textarea {
+  background: var(--panel-soft);
+  border-color: var(--line);
+}
+
+/* Match the follower explorer's compact control scale and supporting copy. */
+body:not(.ui-density-compact) button:not(.help-trigger):not(.sidebar-toggle-button):not(.icon-button):not(.hashtag-chip):not(:where(.thread-explorer-node button)),
+body:not(.ui-density-compact) .workspace-chip-button[href] {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) .ghost-button {
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+body:not(.ui-density-compact) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+body:not(.ui-density-compact) select {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) textarea {
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.48;
+}
+
+body:not(.ui-density-compact) label,
+body:not(.ui-density-compact) .composer-label {
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) .section-note,
+body:not(.ui-density-compact) .settings-note,
+body:not(.ui-density-compact) .archive-launch-note,
+body:not(.ui-density-compact) .workspace-chip-note,
+body:not(.ui-density-compact) .account-hub-note,
+body:not(.ui-density-compact) .composer-note,
+body:not(.ui-density-compact) .field-hint,
+body:not(.ui-density-compact) .tips-text,
+body:not(.ui-density-compact) .archive-preview-meta,
+body:not(.ui-density-compact) .archive-summary-label,
+body:not(.ui-density-compact) .thread-explorer-post-meta {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body:not(.ui-density-compact) .composer-language-summary,
+body:not(.ui-density-compact) .composer-meta {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body:not(.ui-density-compact) .hashtag-form {
+  gap: 8px;
+}
+
+body:not(.ui-density-compact) .hashtag-placement-label {
+  gap: 5px;
+  margin-top: 12px;
+}
+
+body:not(.ui-density-compact) .search-config-card,
+body:not(.ui-density-compact) .search-results-card {
+  padding: 16px;
+}
+
+body:not(.ui-density-compact) .search-workspace .search-config-card,
+body:not(.ui-density-compact) .search-workspace .search-results-card {
+  padding: 16px;
+}
+
+body:not(.ui-density-compact) .section-note:empty,
+body:not(.ui-density-compact) .settings-note:empty,
+body:not(.ui-density-compact) .archive-launch-note:empty,
+body:not(.ui-density-compact) .composer-language-summary:empty {
+  display: none;
+}
+
+body:not(.ui-density-compact) .login-form,
+body:not(.ui-density-compact) .status-panel,
+body:not(.ui-density-compact) .archive-launch-panel,
+body:not(.ui-density-compact) .dm-launch-panel,
+body:not(.ui-density-compact) .support-panel,
+body:not(.ui-density-compact) .status-history-panel,
+body:not(.ui-density-compact) .editor-pane,
+body:not(.ui-density-compact) .hashtags-pane,
+body:not(.ui-density-compact) .segments-pane,
+body:not(.ui-density-compact) .archive-header-panel,
+body:not(.ui-density-compact) .archive-card,
+body:not(.ui-density-compact) .thread-explorer-feed-card,
+body:not(.ui-density-compact) .thread-explorer-thread-card,
+body:not(.ui-density-compact) .search-config-card,
+body:not(.ui-density-compact) .search-results-card {
+  border-color: var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+
+body:not(.ui-density-compact) .login-form,
+body:not(.ui-density-compact) .status-panel,
+body:not(.ui-density-compact) .archive-launch-panel,
+body:not(.ui-density-compact) .dm-launch-panel,
+body:not(.ui-density-compact) .support-panel,
+body:not(.ui-density-compact) .status-history-panel {
+  padding: 16px;
+}
+
+body:not(.ui-density-compact) .editor-pane,
+body:not(.ui-density-compact) .hashtags-pane,
+body:not(.ui-density-compact) .segments-pane,
+body:not(.ui-density-compact) .archive-header-panel,
+body:not(.ui-density-compact) .archive-card {
+  padding: 20px;
+}
+
+body:not(.ui-density-compact) .workspace-launch-chip {
+  padding: 9px;
+  border-color: var(--line);
+  border-radius: 12px;
+  background: var(--panel-soft);
+}
+
+body:not(.ui-density-compact) .workspace-chip-button {
+  border-radius: 9px;
+}
+
+body:not(.ui-density-compact) .composer-column,
+body:not(.ui-density-compact) .archive-workspace,
+body:not(.ui-density-compact) .thread-explorer-workspace,
+body:not(.ui-density-compact) .search-layout-grid {
+  gap: 16px;
+}
+
+body:not(.ui-density-compact) .section-heading {
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+body:not(.ui-density-compact) .section-heading h2,
+body:not(.ui-density-compact) .section-heading h3,
+body:not(.ui-density-compact) .thread-explorer-card-head h2,
+body:not(.ui-density-compact) .thread-explorer-card-head h3 {
+  color: var(--text);
+  letter-spacing: -0.025em;
+}
+
+body:not(.ui-density-compact) .segment-card,
+body:not(.ui-density-compact) .archive-summary-item,
+body:not(.ui-density-compact) .archive-result-card,
+body:not(.ui-density-compact) .archive-preview-panel,
+body:not(.ui-density-compact) .analysis-account-card,
+body:not(.ui-density-compact) .analysis-pattern-card,
+body:not(.ui-density-compact) .network-focus-panel,
+body:not(.ui-density-compact) .network-canvas-panel,
+body:not(.ui-density-compact) .search-tags-card,
+body:not(.ui-density-compact) .thread-explorer-actor-focus {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel-soft);
+  box-shadow: none;
+}
+
+body:not(.ui-density-compact) .segment-card,
+body:not(.ui-density-compact) .archive-summary-item,
+body:not(.ui-density-compact) .archive-result-card,
+body:not(.ui-density-compact) .analysis-account-card,
+body:not(.ui-density-compact) .analysis-pattern-card {
+  padding: 14px;
+}
+
+body:not(.ui-density-compact) .archive-preview-panel {
+  padding: 14px;
+}
+
+body:not(.ui-density-compact) .hashtag-chip {
+  border-color: var(--line);
+  border-radius: 999px;
+  background: var(--panel-soft);
+  color: var(--text);
+}
+
+body:not(.ui-density-compact) .hashtag-chip.is-selected {
+  background: var(--accent-soft);
+  border-color: rgba(21, 169, 145, 0.42);
+  color: var(--text);
+}
+
+body:not(.ui-density-compact) .settings-note,
+body:not(.ui-density-compact) .archive-launch-note,
+body:not(.ui-density-compact) .archive-preview-meta,
+body:not(.ui-density-compact) .archive-summary-label,
+body:not(.ui-density-compact) .thread-explorer-post-meta,
+body:not(.ui-density-compact) .thread-explorer-feed-item-head {
+  color: var(--muted);
+}
+
+body:not(.ui-density-compact) .archive-header-panel .section-note {
+  max-width: 72ch;
+}
+
+body:not(.ui-density-compact) .archive-header-panel {
+  background: linear-gradient(115deg, var(--accent-soft), var(--panel) 70%);
+}
+
+body:not(.ui-density-compact) progress {
+  accent-color: var(--accent);
+}
+
+body:not(.ui-density-compact) .help-trigger {
+  border-color: var(--line);
+  background: var(--panel-soft);
+  color: var(--accent);
+  box-shadow: none;
+}
+
+.status-panel,
+.support-panel,
+.status-history-panel {
+  box-shadow: none;
+}
+
+body.theme-dark .sidebar,
+body.theme-dark .login-form,
+body.theme-dark .status-panel,
+body.theme-dark .archive-launch-panel,
+body.theme-dark .dm-launch-panel,
+body.theme-dark .support-panel,
+body.theme-dark .status-history-panel,
+body.theme-dark .editor-pane,
+body.theme-dark .hashtags-pane,
+body.theme-dark .segments-pane,
+body.theme-dark .archive-header-panel,
+body.theme-dark .archive-card,
+body.theme-dark .thread-explorer-feed-card,
+body.theme-dark .thread-explorer-thread-card,
+body.theme-dark .search-config-card,
+body.theme-dark .search-results-card,
+body.theme-dark .workspace-launch-chip {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+body.theme-dark:not(.ui-density-compact) .segment-card,
+body.theme-dark:not(.ui-density-compact) .archive-summary-item,
+body.theme-dark:not(.ui-density-compact) .archive-result-card,
+body.theme-dark:not(.ui-density-compact) .archive-preview-panel,
+body.theme-dark:not(.ui-density-compact) .analysis-account-card,
+body.theme-dark:not(.ui-density-compact) .analysis-pattern-card,
+body.theme-dark:not(.ui-density-compact) .network-focus-panel,
+body.theme-dark:not(.ui-density-compact) .network-canvas-panel,
+body.theme-dark:not(.ui-density-compact) .search-tags-card,
+body.theme-dark:not(.ui-density-compact) .thread-explorer-actor-focus,
+body.theme-dark:not(.ui-density-compact) .hashtag-chip {
+  background: var(--panel-soft);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+/* Shared type and control scale for the main app and its workspaces. */
+body:not(.ui-density-compact) button:not(.help-trigger):not(.icon-button):not(.hashtag-chip):not(:where(.thread-explorer-node button)) {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) .sidebar-toggle-button {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
+body:not(.ui-density-compact) .help-trigger {
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+body:not(.ui-density-compact) .icon-button {
+  box-sizing: border-box;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1;
+}
+
+body:not(.ui-density-compact) .hashtag-chip {
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 6px 10px;
+  line-height: 1.2;
+}
+
+body:not(.ui-density-compact) .hashtag-chip--size-1 { font-size: 12px; }
+body:not(.ui-density-compact) .hashtag-chip--size-2 { font-size: 13px; }
+body:not(.ui-density-compact) .hashtag-chip--size-3 { font-size: 14px; }
+body:not(.ui-density-compact) .hashtag-chip--size-4 { font-size: 15px; }
+
+body:not(.ui-density-compact) .composer-inline-link-button {
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+body:not(.ui-density-compact) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]),
+body:not(.ui-density-compact) select {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) textarea {
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-family: var(--font-ui);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+body:not(.ui-density-compact) label,
+body:not(.ui-density-compact) .composer-label {
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+body:not(.ui-density-compact) .eyebrow {
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: 0.16em;
+}
+
+body:not(.ui-density-compact) .intro,
+body:not(.ui-density-compact) .support-note {
+  font-size: 15px;
+  line-height: 1.48;
+}
+
+body:not(.ui-density-compact) .section-note,
+body:not(.ui-density-compact) .settings-note,
+body:not(.ui-density-compact) .archive-launch-note,
+body:not(.ui-density-compact) .workspace-chip-note,
+body:not(.ui-density-compact) .account-hub-note,
+body:not(.ui-density-compact) .composer-note,
+body:not(.ui-density-compact) .composer-language-summary,
+body:not(.ui-density-compact) .composer-meta,
+body:not(.ui-density-compact) .field-hint,
+body:not(.ui-density-compact) .tips-text,
+body:not(.ui-density-compact) .archive-preview-meta,
+body:not(.ui-density-compact) .archive-summary-label,
+body:not(.ui-density-compact) .thread-explorer-post-meta {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body:not(.ui-density-compact) #character-count,
+body:not(.ui-density-compact) #segment-summary,
+body:not(.ui-density-compact) .legal-copyright {
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+body:not(.ui-density-compact) #source-text {
+  min-height: 260px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+@media (min-width: 981px) {
+  .app-shell {
+    height: 100dvh;
+  }
+
+  .sidebar {
+    height: calc(100dvh - 24px);
+    margin: 12px 0;
+    padding: 18px;
+    border: 1px solid var(--line);
+  }
+
+  .workspace {
+    height: calc(100dvh - 24px);
+    padding: 16px 24px 16px 8px;
+  }
+}
+
+/* Give the active workspace a clear editing area and a separate control rail. */
+@media (min-width: 1200px) {
+  #composer-workspace:not(:has(.segments-pane:not([hidden]))) .composer-column {
+    grid-template-columns: minmax(0, 1.8fr) minmax(270px, 0.82fr);
+    align-items: start;
+    gap: 18px;
+  }
+
+  #composer-workspace:not(:has(.segments-pane:not([hidden]))) .hashtags-pane {
+    position: static;
+  }
+}
+
+@media (max-width: 1500px) {
+  .composer-section-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .composer-section-heading .toggle-stack,
+  .composer-section-heading .toggle-stack .help-heading {
+    width: 100%;
+  }
+
+  .composer-section-heading .toggle-stack .help-heading {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .composer-section-heading .composer-language-button {
+    flex: 1 1 190px;
+  }
+}
+
+.editor-pane > .composer-section-heading {
+  margin: -20px -20px 20px;
+  padding: 20px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 18px 18px 0 0;
+  background: linear-gradient(115deg, var(--accent-soft), var(--panel) 70%);
+}
+
+.composer-section-heading .eyebrow {
+  margin-bottom: 8px;
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+}
+
+.composer-section-heading h2 {
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.editor-pane .composer-inline-editor {
+  min-height: 260px;
+}
+
+.editor-pane #source-text {
+  min-height: 260px;
+  padding: 18px;
+  font-size: 1.04rem;
+  line-height: 1.65;
+}
+
+.hashtags-pane > .eyebrow,
+.segments-pane > .section-heading .eyebrow {
+  font-size: 0.68rem;
+  letter-spacing: 0.18em;
+}
+
+@media (max-width: 980px) {
+  .app-shell {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .sidebar {
+    width: auto;
+    margin: 10px 0 0;
+    padding: 16px;
+    border: 1px solid var(--line);
+  }
+
+  .workspace {
+    min-height: 0;
+    padding: 14px;
+  }
+}
+
+@media (max-width: 1199px) {
+  .editor-pane > .composer-section-heading {
+    margin: -20px -20px 18px;
+    padding: 18px 20px;
+  }
+}
+
+@media (max-width: 680px) {
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .sidebar {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .workspace {
+    padding: 10px;
+  }
+
+  .editor-pane,
+  .hashtags-pane,
+  .segments-pane,
+  .archive-card {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .editor-pane > .composer-section-heading {
+    margin: -14px -14px 16px;
+    padding: 14px;
+    border-radius: 14px 14px 0 0;
+  }
+
+  .composer-section-heading .toggle-stack,
+  .composer-section-heading .toggle-stack .help-heading {
+    width: 100%;
+  }
+
+  .composer-section-heading .toggle-stack .help-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .composer-section-heading .composer-language-button {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    white-space: normal;
+  }
+
+  .composer-section-heading .toggle-stack .help-trigger {
+    justify-self: end;
+  }
+}
+
+@media (max-width: 680px) {
+  body.ui-density-compact .editor-pane,
+  body.ui-density-compact .hashtags-pane,
+  body.ui-density-compact .segments-pane,
+  body.ui-density-compact .archive-card {
+    padding: 5px;
+    border-radius: 3px;
+  }
+}
+
+/* Apply the shared scale after component-specific legacy rules. */
+body:not(.ui-density-compact) #sidebar-toggle-button {
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  font-size: 14px;
+  line-height: 1;
+}
+
+body:not(.ui-density-compact) #post-languages-summary {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+body:not(.ui-density-compact) .section-heading h2 {
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+body:not(.ui-density-compact) h2 {
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+body:not(.ui-density-compact) .editor-pane #source-text {
+  min-height: 260px;
+  padding: 12px 14px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Let the main composer columns grow with their content; only thread sections scroll internally. */
+@media (min-width: 981px) {
+  body[data-page="composer"]:not(.ui-density-compact) {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .app-shell {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+    align-items: stretch;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .sidebar {
+    height: auto;
+    min-height: calc(100dvh - 24px);
+    overflow: auto;
+    align-self: stretch;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .workspace {
+    height: auto;
+    min-height: calc(100dvh - 24px);
+    overflow: visible;
+    align-self: stretch;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) #composer-workspace.workspace-view {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    align-self: start;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .composer-column {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) #composer-workspace.workspace-view .hashtags-pane {
+    position: static;
+  }
+
+  body[data-page="composer"]:not(.ui-density-compact) .segments-pane {
+    position: sticky;
+    top: 16px;
+    align-self: start;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}

@@ -141,7 +141,8 @@ test("Thread Explorer keeps identity in the header and interactions above counts
     actions.hidden = false;
     actions.insertBefore(interactionActions, editButton);
     card.replaceChildren(header, actions, counts);
-    document.body.append(card);
+    // Keep the same styling context as a card in the live thread tree.
+    document.body.append(fragment.querySelector(".thread-explorer-node"));
 
     const cardRect = card.getBoundingClientRect();
     const authorRect = author.getBoundingClientRect();
