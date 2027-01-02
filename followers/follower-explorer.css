@@ -32,7 +32,7 @@ a { color: inherit; text-decoration-color: rgba(21,169,145,.45); text-underline-
 button,input,select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .48; }
-.page-shell { width: min(1540px, calc(100% - 40px)); margin: 0 auto; padding: 18px 0 32px; }
+.page-shell { margin: 0 20px; padding: 18px 0 32px; }
 .topbar,.topbar-actions,.toolbar,.toolbar-group,.overview-heading,.table-heading,.panel-title,.lookup-controls,.run-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .topbar { min-height: 48px; margin-bottom: 20px; }
 .brand { display: inline-flex; gap: 10px; align-items: center; font-size: 15px; font-weight: 750; text-decoration: none; letter-spacing: -.02em; }
@@ -138,7 +138,7 @@ td a { white-space: nowrap; }
   .explorer-workspace { grid-template-columns: 190px minmax(0,1fr); }
 }
 @media (max-width: 680px) {
-  .page-shell { width: min(100% - 22px,1540px); padding-top: 8px; }
+  .page-shell { margin-inline: 11px; padding-top: 8px; }
   .topbar { margin-bottom: 10px; }
   .topbar-actions { gap: 7px; }
   .quiet-link { max-width: 115px; line-height: 1.2; }
@@ -161,6 +161,7 @@ td a { white-space: nowrap; }
   .footer { flex-direction: column; }
 }
 @media (max-width: 420px) {
+  .topbar,.topbar-actions { flex-wrap: wrap; }
   .details-row dl { grid-template-columns: 1fr; }
   .details-row .detail-item-wide { grid-column: auto; }
 }

@@ -76,11 +76,6 @@ body.theme-dark {
     var(--bg);
 }
 
-.app-shell {
-  width: min(1840px, 100%);
-  margin-inline: auto;
-}
-
 .sidebar {
   gap: 16px;
   border-color: var(--line);
@@ -205,7 +200,8 @@ body.theme-dark textarea {
 }
 
 /* Match the follower explorer's compact control scale and supporting copy. */
-body:not(.ui-density-compact) button:not(.help-trigger):not(.sidebar-toggle-button):not(.icon-button):not(.hashtag-chip) {
+body:not(.ui-density-compact) button:not(.help-trigger):not(.sidebar-toggle-button):not(.icon-button):not(.hashtag-chip):not(:where(.thread-explorer-node button)),
+body:not(.ui-density-compact) .workspace-chip-button[href] {
   box-sizing: border-box;
   min-height: 40px;
   padding: 8px 12px;
@@ -480,7 +476,7 @@ body.theme-dark:not(.ui-density-compact) .hashtag-chip {
 }
 
 /* Shared type and control scale for the main app and its workspaces. */
-body:not(.ui-density-compact) button:not(.help-trigger):not(.icon-button):not(.hashtag-chip) {
+body:not(.ui-density-compact) button:not(.help-trigger):not(.icon-button):not(.hashtag-chip):not(:where(.thread-explorer-node button)) {
   box-sizing: border-box;
   min-height: 40px;
   padding: 8px 12px;
@@ -626,7 +622,7 @@ body:not(.ui-density-compact) #source-text {
 
   .sidebar {
     height: calc(100dvh - 24px);
-    margin: 12px 0 12px 12px;
+    margin: 12px 0;
     padding: 18px;
     border: 1px solid var(--line);
   }
@@ -650,7 +646,7 @@ body:not(.ui-density-compact) #source-text {
   }
 }
 
-@media (min-width: 1200px) and (max-width: 1500px) {
+@media (max-width: 1500px) {
   .composer-section-heading {
     flex-direction: column;
     align-items: stretch;
@@ -717,7 +713,7 @@ body:not(.ui-density-compact) #source-text {
 
   .sidebar {
     width: auto;
-    margin: 10px 10px 0;
+    margin: 10px 0 0;
     padding: 16px;
     border: 1px solid var(--line);
   }
@@ -848,7 +844,7 @@ body:not(.ui-density-compact) .editor-pane #source-text {
   body[data-page="composer"]:not(.ui-density-compact) .sidebar {
     height: auto;
     min-height: calc(100dvh - 24px);
-    overflow: visible;
+    overflow: auto;
     align-self: stretch;
   }
 
